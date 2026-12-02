@@ -70,7 +70,7 @@
   S.pickList = (ctx, track) => { const items = () => ctx.pm.lists().map(p => ({ label: p.name, right: p.ids.length + ' ' + t('songs'), id: p.id })).concat([{ label: t('newList'), create: true }]);
     return rowsScreen(ctx, { title: t('pickList'), sub: track.title, items: items(), open: it => { const id = it.create ? ctx.pm.create('Danh sách ' + (ctx.pm.lists().length + 1)) : it.id; ctx.pm.add(id, [track.id]); ctx.pop(); } }); };
   // Library hub: one rail entry that leads to songs / artists / albums / genres / folders
-  S.browse = ctx => { const L = ctx.lib, HUB = [['library', L.tracks.length, 'songs'], ['artists', L.artists.length, ''], ['albums', L.albums.length, ''], ['genres', L.genres.length, ''], ['folders', '', '']];
+  S.hub = ctx => { const L = ctx.lib, HUB = [['library', L.tracks.length, 'songs'], ['artists', L.artists.length, ''], ['albums', L.albums.length, ''], ['genres', L.genres.length, ''], ['folders', '', '']];
     return rowsScreen(ctx, { title: t('browse'), items: HUB.map(x => ({ label: t(x[0]), right: x[1] === '' ? '' : x[1] + (x[2] ? ' ' + t(x[2]) : ''), id: x[0] })), open: it => ctx.push(S[it.id](ctx)) }); };
   // ---- Folders: the real folder tree (from track paths), grid or list view, folders first then the tracks inside
   const folderCache = { rev: -1, n: -1, root: null };
@@ -84,12 +84,20 @@
   }
   const subtreeTracks = n => { let out = []; n.kids.forEach(k => { out = out.concat(subtreeTracks(k)); }); return out.concat(n.tracks); };
   let folderView = 'grid'; try { folderView = localStorage.getItem('kutittv.folderview') === 'list' ? 'list' : 'grid'; } catch (e) {}
+  S.browse = ctx => ctx.settings.libStart === 'hub' ? S.hub(ctx) : S.folders(ctx);
+  // recently opened folders (paths), newest first, kept in localStorage
+  const RD = 'kutittv.recentdirs.v1';
+  const recentDirs = () => { try { const a = JSON.parse(localStorage.getItem(RD) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const pushRecentDir = path => { if (!path.length) return; const k = path.join('/'); const a = [path].concat(recentDirs().filter(x => x.join('/') !== k)).slice(0, 12); try { localStorage.setItem(RD, JSON.stringify(a)); } catch (e) {} };
+  const nodeAt = (L, path) => { let n = folderTree(L); for (const sg of path) { n = n.kids.get(sg); if (!n) return null; } return n; };
+  S.recentDirs = ctx => { const items = recentDirs().map(pth => ({ pth, n: nodeAt(ctx.lib, pth) })).filter(x => x.n).map(x => ({ label: x.pth[x.pth.length - 1], sub: x.pth.slice(0, -1).join(' / '), right: x.n.count + ' ' + t('songs'), pth: x.pth }));
+    return rowsScreen(ctx, { title: t('recentFolders'), sub: items.length + '', items: items.length ? items : [{ label: t('none'), right: '', none: true }], open: it => { if (!it.none) ctx.push(S.folders(ctx, it.pth)); } }); };
   S.folders = (ctx, path) => { path = path || []; const L = ctx.lib; let node = folderTree(L);
     for (const sg of path) { node = node.kids.get(sg) || node; }
     const dirs = Array.from(node.kids.values()).sort((a, b) => KT.cmp(a.name, b.name)).map(n => ({ dir: n })), trs = node.tracks.map(tr => ({ tr })), items = dirs.concat(trs);
     const f = frame(t('folders'), (path.length ? path.join('  /  ') + '  ·  ' : '') + dirs.length + ' ' + t('folders').toLowerCase() + '  ·  ' + trs.length + ' ' + t('songs')), self = { el: f.el }, bar = h('div', { class: 'bar' }), host = h('div', { style: 'position:absolute;left:0;right:0;top:104px;bottom:0' });
     let col = null, zone = 'list', mode = folderView; const grp = KT.Group(bar);
-    const open = it => { if (it.dir) ctx.push(S.folders(ctx, path.concat(it.dir.name))); else playFrom(ctx, node.tracks, node.tracks.indexOf(it.tr)); };
+    const open = it => { if (it.dir) { pushRecentDir(path.concat(it.dir.name)); ctx.push(S.folders(ctx, path.concat(it.dir.name))); } else { pushRecentDir(path); playFrom(ctx, node.tracks, node.tracks.indexOf(it.tr)); } };
     const label = it => it.dir ? it.dir.name : it.tr.title, subl = it => it.dir ? it.dir.count + ' ' + t('songs') : it.tr.artist, artUrl = it => it.dir ? it.dir.art : it.tr.art;
     function mount() { host.innerHTML = ''; Array.prototype.forEach.call(f.el.querySelectorAll('.pager'), e => e.parentNode.removeChild(e)); host.style.left = mode === 'list' ? '24px' : '0'; host.style.right = mode === 'list' ? '24px' : '0';
       const o = mode === 'list' ? { rows: 7, cell: (it, i, fo) => h('div', { class: 'row' + (fo ? ' f' : '') }, KT.art('th', label(it), label(it), artUrl(it)), h('div', { class: 'main' }, h('div', { class: 'l', text: label(it) }), h('div', { class: 's', text: subl(it) })), h('div', { class: 'r', text: it.dir ? '>' : '' })) }
@@ -97,7 +105,7 @@
       col = KT.Collection(Object.assign({ pagerHost: f.el, el: host, items, open, edge: d => { if (d === 'up') { setZone('bar'); return true; } return false; } }, o)); setZone(zone); }
     function setZone(z) { zone = z; grp.activate(z === 'bar' && self.active); if (col) col.activate(z === 'list' && self.active); }
     function setMode(m) { mode = folderView = m; try { localStorage.setItem('kutittv.folderview', m); } catch (e) {} const bs = bar.querySelectorAll('.btn'); bs[0].classList.toggle('on', m === 'grid'); bs[1].classList.toggle('on', m === 'list'); mount(); }
-    [{ label: t('viewGrid'), on: mode === 'grid', fn: () => setMode('grid') }, { label: t('viewList'), on: mode === 'list', fn: () => setMode('list') }].concat(node.count ? [{ label: t('playAll'), fn: () => playFrom(ctx, subtreeTracks(node), 0) }] : []).forEach(b => bar.appendChild(grp.bind(h('div', { class: 'btn' + (b.on ? ' on' : ''), 'data-f': '', text: b.label }), b.fn)));
+    [{ label: t('viewGrid'), on: mode === 'grid', fn: () => setMode('grid') }, { label: t('viewList'), on: mode === 'list', fn: () => setMode('list') }].concat(node.count ? [{ label: t('playAll'), fn: () => { pushRecentDir(path); playFrom(ctx, subtreeTracks(node), 0); } }] : []).concat(path.length ? [] : [{ label: t('recentFolders'), fn: () => ctx.push(S.recentDirs(ctx)) }, { label: t('libMenu'), fn: () => ctx.push(S.hub(ctx)) }]).forEach(b => bar.appendChild(grp.bind(h('div', { class: 'btn' + (b.on ? ' on' : ''), 'data-f': '', text: b.label }), b.fn)));
     f.body.appendChild(bar); f.body.appendChild(host); if (!items.length) host.appendChild(h('div', { class: 'empty', text: t('noMusic') })); else mount();
     self.enter = () => { self.active = true; setZone(items.length ? 'list' : 'bar'); return true; }; self.leave = () => { self.active = false; grp.activate(false); if (col) col.activate(false); };
     self.key = k => { if (zone === 'bar') { if (k === 'ok') { grp.ok(); return true; } if (k === 'down' && items.length) { setZone('list'); return true; } return grp.key(k); } return col ? col.key(k) : false; };
@@ -123,20 +131,31 @@
 
   // ---- Settings
   S.settings = ctx => { const st = ctx.settings, LANG = { vi: 'Tiếng Việt', en: 'English' };
-    const items = () => [{ label: t('language'), right: LANG[st.lang], id: 'lang' }, { label: t('safeMargin'), right: st.margin + '%', id: 'margin' }, { label: t('pixelShift'), right: st.shift ? t('on') : t('off'), id: 'shift' }, { label: t('theme'), right: st.theme === 'glass' ? t('themeGlass') : t('themeMin'), id: 'theme' }].concat(ctx.ota.has ? [{ label: t('update'), right: ctx.ota.text(), id: 'update' }] : []).concat([{ label: t('server'), right: (st.server || '').replace(/^https?:\/\//, '').split('/')[0] || t('notSet'), id: 'server' }, { label: t('serverUrl'), right: '', id: 'serverUrl' }]).concat(ctx.real ? [{ label: t('output'), right: ctx.net.output(), id: 'output' }, { label: ctx.scanning() ? t('stopScan') : t('rescan'), right: ctx.status(), id: 'rescan' }] : []);
+    const items = () => [{ label: t('language'), right: LANG[st.lang], id: 'lang' }, { label: t('safeMargin'), right: st.margin + '%', id: 'margin' }, { label: t('pixelShift'), right: st.shift ? t('on') : t('off'), id: 'shift' }, { label: t('theme'), right: st.theme === 'glass' ? t('themeGlass') : t('themeMin'), id: 'theme' }, { label: t('libStart'), right: st.libStart === 'hub' ? t('libMenu') : t('folders'), id: 'libStart' }, { label: t('artNet'), right: st.artNet ? t('on') : t('off'), id: 'artNet' }].concat(ctx.ota.has ? [{ label: t('update'), right: ctx.ota.text(), id: 'update' }] : []).concat([{ label: t('server'), right: (st.server || '').replace(/^https?:\/\//, '').split('/')[0] || t('notSet'), id: 'server' }, { label: t('serverUrl'), right: '', id: 'serverUrl' }]).concat(ctx.real ? [{ label: t('output'), right: ctx.net.output(), id: 'output' }, { label: ctx.scanning() ? t('stopScan') : t('rescan'), right: ctx.status(), id: 'rescan' }] : []);
     const about = h('div', { class: 'about' }, h('div', {}, h('b', { text: 'KutitTV ' + (window.KT_OTA ? window.KT_OTA.version : '') }), window.KT_OTA && window.KT_OTA.source === 'ota' ? '  ·  OTA' : ''), h('div', {}, t('developer') + ' ', h('b', { text: 'Phan Kim Phụng' })), h('div', { text: 'github.com/PhungP' }));
     const sc = rowsScreen(ctx, { title: t('settings'), items: items(), open: it => { if (it.id === 'update') { ctx.ota.act(() => { if (!sc.dead) sc.col.set(items(), true); }); return; } if (it.id === 'rescan') { if (ctx.scanning()) ctx.cancelScan(); else ctx.rescan(); setTimeout(() => sc.col.set(items(), true), 50); return; } if (it.id === 'serverUrl') { ctx.push(S.textEntry(ctx, { title: t('serverUrl'), hint: t('urlHint'), value: st.server || 'http://', long: true, chars: 'abcdefghijklmnopqrstuvwxyz0123456789.:/-_?=&%', onDone: v => ctx.net.setServerUrl(v) })); return; } if (it.id === 'server') { ctx.push(S.devices(ctx, 'server')); return; } if (it.id === 'output') { ctx.push(S.devices(ctx, 'renderer')); return; } ctx.change(it.id); sc.col.set(items(), true); }, extra: about }); return sc; };
 
   // ---- Home
-  S.home = ctx => { const f = frame(t('home'), ''), self = { el: f.el }, P = ctx.player, recent = ctx.lib.albums.length > 8 ? ctx.lib.albums.slice(3, 8) : ctx.lib.albums.slice(0, 5);
+  S.home = ctx => { const L = ctx.lib, P = ctx.player, hi = L.tracks.filter(x => (x.bits || 0) >= 24 || (x.sr || 0) > 48000).length;
+    const f = frame(t('home'), L.tracks.length ? [L.tracks.length + ' ' + t('songs'), L.albums.length + ' album', L.artists.length + ' ' + t('artists').toLowerCase(), hi ? hi + ' Hi-Res' : '', ctx.pm ? ctx.pm.view(L.byId).favorites.length + ' ' + t('favorites').toLowerCase() : ''].filter(Boolean).join('  ·  ') : ''), self = { el: f.el };
     const root = h('div', { class: 'hero' }), g = KT.Group(root); f.body.appendChild(root);
-    const tr = P.state.track || ctx.lib.tracks[0];
+    const tr = P.state.track || L.tracks[0];
     if (!tr) { root.appendChild(h('div', { class: 'k', text: ctx.status ? ctx.status() : '' })); root.appendChild(h('div', { class: 'h', text: t('noMusic') })); root.appendChild(h('div', { class: 'a', text: t('noMusicHint') })); root.appendChild(g.bind(h('div', { class: 'btn', 'data-f': '', text: t('settings') }), () => ctx.go('settings'))); }
     else {
-    root.appendChild(h('div', { class: 'k', text: t('resume') })); root.appendChild(h('div', { class: 'h', text: tr.title })); root.appendChild(h('div', { class: 'a', text: tr.artist + '  ·  ' + tr.album }));
-    root.appendChild(g.bind(h('div', { class: 'btn', 'data-f': '', text: P.state.track ? t('now') : t('play') }), () => { if (!P.state.track) P.setQueue([tr], 0); ctx.go('now'); })); }
-    if (recent.length) root.appendChild(h('div', { class: 'h2', text: t('recent') })); const row = h('div', { class: 'tiles' }); root.appendChild(row);
-    recent.forEach(al => row.appendChild(g.bind(h('div', { class: 'tile', 'data-f': '' }, KT.art('art', al.id, al.title, al.art), h('div', { class: 't', text: al.title })), () => ctx.push(S.albumDetail(ctx, al)))));
+      const top = h('div', { class: 'htop' }), txt = h('div', { class: 'htxt' }); top.appendChild(KT.art('art hcov', tr.albumId || 'x', tr.album || tr.title, tr.art)); top.appendChild(txt); root.appendChild(top);
+      txt.appendChild(h('div', { class: 'k', text: P.state.playing ? t('now') : t('resume') })); txt.appendChild(h('div', { class: 'h', text: tr.title })); txt.appendChild(h('div', { class: 'a', text: tr.artist + '  ·  ' + tr.album }));
+      const chips = h('div', { class: 'chips' }); KT.fmtChips(tr).forEach(c => chips.appendChild(h('span', { class: 'chip' + (c.hi ? ' hi' : ''), text: c.text }))); txt.appendChild(chips);
+      const bt = h('div', { class: 'bar' }); bt.appendChild(g.bind(h('div', { class: 'btn', 'data-f': '', text: P.state.track ? t('now') : t('play') }), () => { if (!P.state.track) P.setQueue([tr], 0); ctx.go('now'); })); txt.appendChild(bt); }
+    let rowsN = 0; const tiles = (title, list, art, label, open) => { if (!list.length || rowsN >= 2) return; rowsN++; root.appendChild(h('div', { class: 'h2', text: title })); const row = h('div', { class: 'tiles' }); root.appendChild(row);
+      list.forEach(x => row.appendChild(g.bind(h('div', { class: 'tile', 'data-f': '' }, KT.art('art', label(x), label(x), art(x)), h('div', { class: 't', text: label(x) })), () => open(x)))); };
+    // recently played albums (from the play history), then recently opened folders; fall back to suggestions so the page is never empty
+    const seen = {}, ra = []; (ctx.pm ? ctx.pm.recentIds() : []).forEach(id => { const tk = L.byId[id]; if (tk && !seen[tk.albumId]) { seen[tk.albumId] = 1; const al = L.albums.find(a => a.id === tk.albumId); if (al) ra.push(al); } });
+    const sugg = ra.length ? [] : L.albums.filter(a => a.art).slice(0, 7);
+    tiles(ra.length ? t('recent') : t('suggest'), (ra.length ? ra : sugg).slice(0, 8), a => a.art, a => a.title, al => ctx.push(S.albumDetail(ctx, al)));
+    const rd = recentDirs().map(pth => ({ pth, n: nodeAt(L, pth) })).filter(x => x.n).slice(0, 8);
+    tiles(t('recentFolders'), rd, x => x.n.art, x => x.pth[x.pth.length - 1], x => ctx.push(S.folders(ctx, x.pth)));
+    const favs = ctx.pm ? ctx.pm.view(L.byId).favorites.map(id => L.byId[id]).slice(0, 7) : [];
+    tiles(t('favorites'), favs, x => x.art, x => x.title, x => playFrom(ctx, favs, favs.indexOf(x)));
     self.enter = () => { self.active = true; return g.activate(true); }; self.leave = () => { self.active = false; g.activate(false); }; self.key = k => k === 'ok' ? (g.ok(), true) : g.key(k); return self; };
 
   // ---- Search
@@ -166,20 +185,34 @@
 
   // ---- Now Playing
   S.now = ctx => { const P = ctx.player, st = P.state, self = { el: h('div', { class: 'stage wide' }), wide: true }, root = h('div', { class: 'np' }); self.el.appendChild(root);
-    const cover = KT.art('cover', 'none', '♪'), t1 = h('div', { class: 't1' }), t2 = h('div', { class: 't2' }), t3 = h('div', { class: 't3' }), fmt = h('div', { class: 'fmt' }), info = h('div', { class: 'info' }, t1, t2, t3, fmt);
+    const cover = KT.art('cover', 'none', '♪'), t1 = h('div', { class: 't1' }), t2 = h('div', { class: 't2' }), t3 = h('div', { class: 't3' }), chips = h('div', { class: 'chips npchips' }), stat = h('div', { class: 'npstat' });
+    const g = KT.Group(root), B = {}, hint = h('div', { class: 'nphint' });
+    const devBtn = g.bind(h('div', { class: 'npdev', 'data-f': '' }), () => ctx.push(S.devices(ctx, 'renderer'))); B.dev0 = devBtn;
+    const info = h('div', { class: 'info' }, t1, t2, t3, chips, stat);
     const fill = h('i'), prog = h('div', { class: 'prog', 'data-f': '' }, h('div', { class: 'track' }, fill)), tl = h('div', {}), tr = h('div', {}); prog.appendChild(h('div', { class: 'times' }, tl, tr));
-    const ctl = h('div', { class: 'ctl' }), r1 = h('div', { class: 'bar' }), r2 = h('div', { class: 'bar' }); ctl.appendChild(r1); ctl.appendChild(r2); const next = h('div', { class: 'next' });
-    root.appendChild(cover); root.appendChild(info); root.appendChild(prog); root.appendChild(ctl); root.appendChild(next);
-    const g = KT.Group(root), B = {}; const btn = (row, id, fn) => { row.appendChild(B[id] = g.bind(h('div', { class: 'btn', 'data-f': '' }), fn)); };
-    btn(r1, 'prev', () => P.prev()); btn(r1, 'play', () => P.toggle()); btn(r1, 'next', () => P.next()); btn(r2, 'shuf', () => P.toggleShuffle()); btn(r2, 'rep', () => P.cycleRepeat()); btn(r2, 'fav', () => { if (st.track) { st.track.fav = !st.track.fav; if (ctx.onFav) ctx.onFav(st.track); update(); } }); btn(r2, 'q', () => ctx.push(S.queue(ctx))); if (ctx.net && ctx.net.canVolume()) { const r3 = h('div', { class: 'bar' }); ctl.appendChild(r3); btn(r3, 'vm', () => ctx.net.setVolume(-5)); btn(r3, 'vp', () => ctx.net.setVolume(5)); } if (ctx.pm) btn(r1, 'pl', () => { if (st.track) ctx.push(S.pickList(ctx, st.track)); });
+    const ctl = h('div', { class: 'ctl' }), r1 = h('div', { class: 'bar' }), r2 = h('div', { class: 'bar' }); ctl.appendChild(r1); ctl.appendChild(r2); ctl.appendChild(hint); const next = h('div', { class: 'next' });
+    root.appendChild(cover); root.appendChild(devBtn); root.appendChild(info); root.appendChild(prog); root.appendChild(ctl); root.appendChild(next);
+    const ib = (row, id, icon, label, fn, big) => { const e = g.bind(h('div', { class: 'btn ic' + (big ? ' big' : ''), 'data-f': '' }), fn); e._label = label; e._icon = icon; e.appendChild(KT.icon(icon, big ? 52 : 40, icon === 'play' || icon === 'pause' || icon === 'prev' || icon === 'next')); row.appendChild(B[id] = e); return e; };
+    ib(r1, 'shuf', 'shuffle', () => t('shuffle'), () => P.toggleShuffle()); ib(r1, 'prev', 'prev', () => t('prev'), () => P.prev()); ib(r1, 'play', 'play', () => st.playing ? t('pause') : t('play'), () => P.toggle(), true); ib(r1, 'next', 'next', () => t('next'), () => P.next()); ib(r1, 'rep', 'repeat', () => t('repeat') + ': ' + t(st.repeat === 'off' ? 'repeatOff' : st.repeat === 'all' ? 'repeatAll' : 'repeatOne'), () => P.cycleRepeat());
+    ib(r2, 'fav', 'heart', () => t('favorite'), () => { if (st.track) { st.track.fav = !st.track.fav; if (ctx.onFav) ctx.onFav(st.track); update(); } });
+    if (ctx.pm) ib(r2, 'pl', 'plus', () => t('addToList'), () => { if (st.track) ctx.push(S.pickList(ctx, st.track)); });
+    ib(r2, 'q', 'queue', () => t('queue'), () => ctx.push(S.queue(ctx))); ib(r2, 'dev', 'speaker', () => t('output') + ': ' + (ctx.net ? ctx.net.output() : 'TV'), () => ctx.push(S.devices(ctx, 'renderer')));
+    if (ctx.net && ctx.net.canVolume()) { ib(r2, 'vm', 'volm', () => t('volume') + ' −', () => ctx.net.setVolume(-5)); ib(r2, 'vp', 'volp', () => t('volume') + ' +', () => ctx.net.setVolume(5)); }
+    g.onFocus = el => { hint.textContent = el && el._label ? el._label() : ''; };
     prog._ok = () => {}; prog.addEventListener('mouseenter', () => { if (g.active) g.set(prog); }); prog.addEventListener('click', e => { const r = prog.getBoundingClientRect(); if (st.track) P.seek(st.track.dur * (e.clientX - r.left) / r.width); });
     function update() {
-      const tk = st.track; const empty = !tk;
-      t1.textContent = tk ? tk.title : t('nothingPlaying'); t2.textContent = tk ? tk.artist : ''; t3.textContent = tk ? tk.album + '  ·  ' + tk.year : ''; fmt.textContent = (ctx.net && ctx.net.output() !== 'TV' ? '→ ' + ctx.net.output() + (ctx.net.volume() !== null ? ' · ' + t('volume') + ' ' + ctx.net.volume() : '') + (tk ? '   ' : '') : '') + (st.notice && !st.error ? st.notice : st.error ? st.error.text + (st.error.retrying ? ' · ' + t('scanning').toLowerCase() + '…' : '') : (tk ? KT.qualityLine(tk) : ''));
+      const tk = st.track, out = ctx.net ? ctx.net.output() : 'TV';
+      t1.textContent = tk ? tk.title : t('nothingPlaying'); t2.textContent = tk ? tk.artist : ''; t3.textContent = tk ? [tk.album, tk.year || ''].filter(Boolean).join('  ·  ') : '';
+      chips.innerHTML = ''; KT.fmtChips(tk).forEach(c => chips.appendChild(h('span', { class: 'chip' + (c.hi ? ' hi' : ''), text: c.text })));
+      stat.textContent = st.notice && !st.error ? st.notice : st.error ? st.error.text + (st.error.retrying ? ' · ' + t('scanning').toLowerCase() + '…' : '') : ''; stat.classList.toggle('err', !!st.error);
+      devBtn.innerHTML = ''; devBtn.appendChild(KT.icon('speaker', 32)); devBtn.appendChild(h('span', { text: out + (ctx.net && ctx.net.volume() !== null ? '  ·  ' + ctx.net.volume() : '') }));
       fill.style.width = tk ? (100 * st.pos / tk.dur) + '%' : '0%'; tl.textContent = KT.fmtTime(st.pos); tr.textContent = tk ? '−' + KT.fmtTime(tk.dur - st.pos) : '';
-      B.prev.textContent = t('prev'); B.play.textContent = st.playing ? t('pause') : t('play'); B.next.textContent = t('next'); B.shuf.textContent = t('shuffle'); B.rep.textContent = t('repeat') + ': ' + t(st.repeat === 'off' ? 'repeatOff' : st.repeat === 'all' ? 'repeatAll' : 'repeatOne'); B.fav.textContent = (tk && tk.fav ? '♥  ' : '') + t('favorite'); B.q.textContent = t('queue'); if (B.pl) B.pl.textContent = t('addToList'); if (B.vm) { B.vm.textContent = t('volume') + ' −'; B.vp.textContent = t('volume') + ' +'; }
-      B.shuf.classList.toggle('on', st.shuffle); B.rep.classList.toggle('on', st.repeat !== 'off'); B.fav.classList.toggle('on', !!(tk && tk.fav));
-      const nx = st.queue[st.index + 1]; next.innerHTML = ''; if (nx) { next.appendChild(h('b', { text: t('upNext') })); next.appendChild(document.createTextNode(nx.title + '  ·  ' + nx.artist)); }
+      const pb = B.play; pb.innerHTML = ''; pb.appendChild(KT.icon(st.playing ? 'pause' : 'play', 52, true));
+      B.rep.innerHTML = ''; B.rep.appendChild(KT.icon('repeat', 40)); if (st.repeat === 'one') B.rep.appendChild(h('span', { class: 'badge', text: '1' }));
+      B.fav.innerHTML = ''; B.fav.appendChild(KT.icon('heart', 40, !!(tk && tk.fav)));
+      B.shuf.classList.toggle('on', st.shuffle); B.rep.classList.toggle('on', st.repeat !== 'off'); B.fav.classList.toggle('on', !!(tk && tk.fav)); B.dev.classList.toggle('on', out !== 'TV');
+      if (g.cur && g.cur._label) hint.textContent = g.cur._label();
+      const nx = st.queue[st.index + 1]; next.innerHTML = ''; next.appendChild(h('b', { text: st.queue.length ? (st.index + 1) + ' / ' + st.queue.length : '' })); if (nx) { next.appendChild(h('b', { text: t('upNext') })); next.appendChild(document.createTextNode(nx.title + '  ·  ' + nx.artist)); }
       if (tk && tk.art && ctx.artwork && cover._art !== tk.art) { const u = tk.art; cover._art = u; cover.style.backgroundImage = 'none'; ctx.artwork.ensure(u).then(ok => { if (ok && cover._art === u) { cover._ok = u; cover.style.backgroundImage = 'url("' + u + '")'; cover.style.backgroundSize = 'cover'; cover.setAttribute('data-i', ''); } }); }
       if (tk && cover._ok !== tk.art) { cover.setAttribute('data-i', tk.album.charAt(0).toUpperCase()); const hh = KT.hue(tk.albumId); cover.style.background = 'linear-gradient(145deg,hsl(' + hh + ',34%,30%),hsl(' + ((hh + 48) % 360) + ',38%,14%))'; }
     }

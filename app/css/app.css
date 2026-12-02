@@ -59,3 +59,20 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 .brand{display:flex;align-items:center}.brand .logo{width:44px;height:44px;margin-right:14px;border-radius:10px}
 .row .th{width:72px;height:72px;flex:none;font-size:44px;position:relative;overflow:hidden;background:#222}.row .th::after{content:attr(data-i);position:absolute;left:0;right:0;bottom:-.12em;font-size:54%;font-weight:700;line-height:1;text-align:center;color:rgba(255,255,255,.2)}
 .empty{color:var(--faint);font-size:32px;padding-top:30px}
+/* home v2 */
+.hero .htop{display:flex;align-items:flex-start}.hero .hcov{width:200px;height:200px;padding:0;flex:none;margin-right:36px;font-size:110px}.hero .htxt{flex:1;min-width:0}
+.hero .h{font-size:64px;height:74px;white-space:nowrap;text-overflow:ellipsis}.hero .a{font-size:32px;margin:6px 0 12px}.hero .h2{margin:22px 0 10px}
+.chips{display:flex;flex-wrap:wrap;margin-bottom:14px}.chip{border:2px solid var(--line);padding:2px 14px;font-size:22px;margin:0 10px 6px 0;color:var(--fg);letter-spacing:.04em}.chip.hi{border-color:var(--accent);color:var(--accent)}
+.hero .tiles{gap:18px}.hero .tile{width:140px}.hero .tile .art{width:140px;height:140px;font-size:84px}.hero .tile .t{font-size:20px}.hero .h2{margin:16px 0 8px}
+
+/* now playing v2 */
+.hcov{position:relative;overflow:hidden;background:#222}
+.np .cover{width:680px;height:680px}
+.npdev{position:absolute;left:780px;top:0;height:64px;display:flex;align-items:center;padding:0 22px;border:2px solid var(--line);font-size:24px;color:var(--dim);max-width:700px;white-space:nowrap;overflow:hidden}.npdev .ic{margin-right:14px;display:inline-flex}
+.npdev.f{background:var(--focus-bg);color:var(--focus-fg);border-color:var(--focus-bg)}
+.np .info{top:92px}.np .t1{font-size:84px;height:190px;line-height:1.1}.np .t2{font-size:40px}.np .t3{font-size:28px}
+.npchips{margin-top:22px;margin-bottom:0;height:44px;overflow:hidden}.npstat{font-size:24px;color:var(--accent);height:30px;margin-top:6px}.npstat.err{color:#ff8a70}
+.np .prog{top:500px}.np .ctl{top:600px}
+.btn.ic{width:96px;padding:0;justify-content:center;margin-right:14px}.btn.ic.big{width:128px}.btn.ic .ic{display:inline-flex;position:relative}.btn.ic .badge{position:absolute;font-size:20px;font-weight:700;margin:-26px 0 0 28px}
+.nphint{height:36px;margin-top:2px;font-size:24px;color:var(--dim)}
+.next b{margin-right:18px}.next b:first-child{color:var(--dim);letter-spacing:.04em}

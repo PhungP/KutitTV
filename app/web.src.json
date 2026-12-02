@@ -23,6 +23,7 @@
   "js/engine/library.js",
   "js/engine/playlist-manager.js",
   "js/engine/artwork.js",
+  "js/engine/art-online.js",
   "js/engine/metadata.js",
   "js/engine/network-source.js",
   "js/engine/network-discovery.js",

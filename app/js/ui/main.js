@@ -1,6 +1,6 @@
 (function () {
   const KT = window.KT, h = KT.h, t = k => KT.i18n.t(k), root = document.getElementById('root');
-  const KEY = 'kutittv.settings.v1', settings = { lang: 'vi', margin: 5, shift: false, theme: 'min', server: '' };
+  const KEY = 'kutittv.settings.v1', settings = { lang: 'vi', margin: 5, shift: false, theme: 'min', libStart: 'folders', artNet: false, server: '' };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   // REAL mode = a music server (UPnP MediaServer device.xml URL) is set. Otherwise the Phase 1 sample data + StubPlayer (clearly labelled "sample data").
   const real = !!settings.server, store = real ? KT.storage.auto() : null;
@@ -70,7 +70,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (player.flush) player.flush(); } });
 
   function applySettings() { KT.i18n.set(settings.lang); document.documentElement.lang = settings.lang; document.documentElement.setAttribute('data-theme', settings.theme === 'glass' ? 'glass' : 'min'); const m = settings.margin / 100; document.documentElement.style.setProperty('--safe-x', Math.round(1920 * m) + 'px'); document.documentElement.style.setProperty('--safe-y', Math.round(1080 * m) + 'px'); try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} }
-  function change(id) { if (id === 'lang') settings.lang = settings.lang === 'vi' ? 'en' : 'vi'; if (id === 'margin') settings.margin = settings.margin >= 7 ? 0 : settings.margin + (settings.margin === 0 ? 3 : 2); if (id === 'shift') settings.shift = !settings.shift; if (id === 'theme') settings.theme = settings.theme === 'glass' ? 'min' : 'glass'; applySettings(); if (id === 'lang') { const keep = railIdx; build(); railIdx = keep; go('settings', true); } shiftTimer(); }
+  function change(id) { if (id === 'lang') settings.lang = settings.lang === 'vi' ? 'en' : 'vi'; if (id === 'margin') settings.margin = settings.margin >= 7 ? 0 : settings.margin + (settings.margin === 0 ? 3 : 2); if (id === 'shift') settings.shift = !settings.shift; if (id === 'theme') settings.theme = settings.theme === 'glass' ? 'min' : 'glass'; if (id === 'libStart') settings.libStart = settings.libStart === 'hub' ? 'folders' : 'hub'; if (id === 'artNet') { settings.artNet = !settings.artNet; if (settings.artNet) onlineArt(); } applySettings(); if (id === 'lang') { const keep = railIdx; build(); railIdx = keep; go('settings', true); } shiftTimer(); }
   let shiftIv = null, shiftN = 0; function shiftTimer() { if (shiftIv) { clearInterval(shiftIv); shiftIv = null; } root.style.transform = ''; if (settings.shift) shiftIv = setInterval(() => { shiftN = (shiftN + 1) % 4; const o = [[0, 0], [4, 2], [-4, -2], [2, -4]][shiftN]; root.style.transform = 'translate(' + o[0] + 'px,' + o[1] + 'px)'; }, 60000); }
 
   function build() {
@@ -81,7 +81,7 @@
     paintRail(); paintMini();
   }
   function paintRail() { railEls.forEach((el, i) => { el.classList.toggle('cur', NAV[i] === curId && !(zone === 'rail' && railIdx === i)); el.classList.toggle('f', zone === 'rail' && railIdx === i); }); }
-  function paintMini() { const s = player.state; mini.innerHTML = ''; if (!s.track) return; mini.appendChild(h('div', { style: 'color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: s.track.title })); mini.appendChild(h('div', { style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px', text: (s.playing ? t('now') : t('pause')) + '  ·  ' + KT.fmtTime(s.pos) })); }
+  function paintMini() { const s = player.state; mini.innerHTML = ''; if (!s.track) return; mini.appendChild(h('div', { style: 'color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: s.track.title })); mini.appendChild(h('div', { style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px', text: (s.playing ? t('now') : t('pause')) + '  ·  ' + KT.fmtTime(s.pos) })); const q = KT.fmtChips(s.track).filter(c => /bit|kHz|^[A-Z0-9]+$/.test(c.text)).map(c => c.text).join(' · ') || ''; if (q) mini.appendChild(h('div', { style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px;color:var(--accent)', text: q })); }
   const top = () => stack[stack.length - 1];
   function show(scr) { stageHost.innerHTML = ''; stageHost.appendChild(scr.el); rail.style.display = scr.wide ? 'none' : ''; }
   function setZone(z) { zone = z; const s = top(); if (z === 'stage') { if (!(s && s.enter && s.enter())) zone = 'rail'; } else if (s && s.leave) s.leave(); paintRail(); }
@@ -109,5 +109,26 @@
   function enrich(tk) { if (!meta || (tk.bits && tk.sr && tk.fmt)) return; meta.read(tk).then(tg => { if (!tg) return; if (!tk.bits && tg.bits) tk.bits = tg.bits; if (!tk.sr && tg.sampleRate) tk.sr = tg.sampleRate; if (!tk.fmt && tg.codec) tk.fmt = tg.codec; if (!tk.dur && tg.durationSec) tk.dur = Math.round(tg.durationSec); }).catch(() => {}); }
   let lastRecent = null; player.on(S => { paintMini(); if (S.track && S.playing && S.track.id !== lastMeta) { lastMeta = S.track.id; enrich(S.track); } if (PM && S.track && S.playing && S.track.id !== lastRecent) { lastRecent = S.track.id; PM.pushRecent(S.track.id); } });
   applySettings(); build(); shiftTimer(); go('home'); boot(); setZone('rail'); window.__kt = { ctx, go, player, router, meta, net, get zone() { return zone; } };
+
+  // ---- cover art from free public sources (opt-in: sends only "artist + album" text to iTunes Search / MusicBrainz)
+  const AK = 'kutittv.artnet.v2'; let artCache = {}; try { artCache = JSON.parse(localStorage.getItem(AK) || '{}'); } catch (e) {}
+  const artStore = { get: k => artCache[k], set: (k, v) => { artCache[k] = v; try { localStorage.setItem(AK, JSON.stringify(artCache)); } catch (e) {} } };
+  let artJob = false;
+  async function onlineArt() {
+    if (!real || !KT.ArtOnline || artJob) return; artJob = true; const AO = KT.ArtOnline({ store: artStore, fetchJson: u => fetch(u).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }) });
+    const who = al => /không rõ/i.test(al.artist) ? '' : al.artist; const apply = (al, u) => { al.art = u; al.tracks.forEach(id => { const tk = lib.byId[id]; if (tk && !tk.art) tk.art = u; }); };
+    try { const list = lib.albums.filter(a => !a.art); let n = 0;
+      for (const al of list) { if (!settings.artNet) break; const u = AO.cached(who(al), al.title); if (u) { apply(al, u); n++; } }   // cached hits first, no network
+      if (n && (curId === 'home' || curId === 'browse')) go(curId, true);
+      for (const al of list) { if (!settings.artNet) break; if (al.art || AO.cached(who(al), al.title) !== undefined) continue; const u = await AO.find(who(al), al.title); if (u) { apply(al, u); if (curId === 'home' || curId === 'browse') { /* repaint lazily on next navigation */ } } }
+    } catch (e) {} artJob = false;
+  }
+  if (settings.artNet) setTimeout(onlineArt, 4000);
+  // ---- keep the screen saver from stopping local playback (best effort: needs the Wake Lock API, which the TV may refuse)
+  let wl = null; window.__wake = 'idle';
+  async function wake(on) { try { if (!on) { if (wl) { await wl.release(); wl = null; } window.__wake = 'off'; return; } if (wl || !navigator.wakeLock || document.hidden) return; wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); window.__wake = 'on'; } catch (e) { wl = null; window.__wake = 'err ' + (e && e.name); } }
+  player.on(S => { wake(!!(S.playing && outputKey === 'tv')); });
+  document.addEventListener('keydown', () => { if (player.state.playing && outputKey === 'tv') wake(true); }, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && player.state.playing && outputKey === 'tv') wake(true); });
   if (OT) setTimeout(() => OT.markGood(), 6000);
 })();

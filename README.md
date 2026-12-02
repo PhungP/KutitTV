@@ -8,6 +8,9 @@ Trình phát nhạc cao cấp, độc lập cho **LG webOS TV** — giao diện 
 - Thư viện từ DLNA/UPnP: quét 6.453 bài trong ~18 giây (đo trên TV thật), Album / Nghệ sĩ / Bài hát / Thể loại / Thư mục, tìm kiếm có dấu tiếng Việt.
 - Phát FLAC tới 24-bit/192 kHz, WAV, MP3, AAC, Vorbis, Opus bằng `<audio>` của TV; hàng đợi, ngẫu nhiên, lặp, yêu thích, danh sách phát, nghe gần đây, khôi phục phiên.
 - Phát tới loa/renderer UPnP trong mạng (đã thử với một Yamaha WXC-50).
+- Thư viện mặc định là cây **Thư mục** (lưới/danh sách, ảnh bìa, thư mục mở gần đây); có thể đổi sang mục lục trong Cài đặt.
+- Màn Đang phát dùng biểu tượng, hiện định dạng (FLAC/bit/kHz/kbps), chọn nhanh thiết bị phát.
+- Tuỳ chọn (mặc định tắt) tải ảnh bìa còn thiếu từ iTunes Search / MusicBrainz + Cover Art Archive: chỉ gửi chữ "nghệ sĩ + tên album".
 - Hai giao diện: **Tối giản** (mặc định) và **Liquid Glass** (Cài đặt → Giao diện).
 - **Cập nhật OTA** phần web, có ký số ECDSA P-256 + SHA-256, tự khôi phục nếu bản mới lỗi (Cài đặt → Cập nhật).
 - Tiếng Việt / English.
