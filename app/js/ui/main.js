@@ -112,6 +112,13 @@
   let lastRecent = null; player.on(S => { paintMini(); if (S.track && S.playing && S.track.id !== lastMeta) { lastMeta = S.track.id; enrich(S.track); } if (PM && S.track && S.playing && S.track.id !== lastRecent) { lastRecent = S.track.id; PM.pushRecent(S.track.id); } });
   applySettings(); build(); shiftTimer(); go('home'); boot(); setZone('rail'); window.__kt = { ctx, go, player, router, meta, net, get zone() { return zone; } };
 
+
+  // ---- the TV's own sound output (speaker / optical / ARC / ...): read-only, reported by webOS. The app cannot change it (that is a TV setting).
+  const SOUND = { tv_speaker: 'soundTv', external_optical: 'soundOptical', external_arc: 'soundArc', tv_external_speaker: 'soundTvExt', lineout: 'soundLine', headphone: 'soundHeadphone', bt_soundbar: 'soundBt', soundbar: 'soundBar', tv_speaker_bluetooth: 'soundTvBt', external_speaker: 'soundExt' };
+  const sound = { raw: '' }; window.__sound = sound;
+  function soundName() { return sound.raw ? (SOUND[sound.raw] ? t(SOUND[sound.raw]) : sound.raw) : ''; }
+  (function watchSound() { if (!window.PalmServiceBridge) return; try { const b = new PalmServiceBridge(); b.onservicecallback = m => { let j = {}; try { j = JSON.parse(m); } catch (e) {} if (j.returnValue && j.soundOutput && j.soundOutput !== sound.raw) { sound.raw = j.soundOutput; if (curId === 'now' || curId === 'settings') go(curId, true); } }; b.call('luna://com.webos.service.audio/getSoundOutput', JSON.stringify({ subscribe: true })); } catch (e) {} })();
+  net.sound = soundName;
   // ---- cover art from free public sources (opt-in: sends only "artist + album" text to iTunes Search / MusicBrainz)
   const AK = 'kutittv.artnet.v2'; let artCache = {}; try { artCache = JSON.parse(localStorage.getItem(AK) || '{}'); } catch (e) {}
   const artStore = { get: k => artCache[k], set: (k, v) => { artCache[k] = v; try { localStorage.setItem(AK, JSON.stringify(artCache)); } catch (e) {} } };
