@@ -109,5 +109,5 @@
   function enrich(tk) { if (!meta || (tk.bits && tk.sr && tk.fmt)) return; meta.read(tk).then(tg => { if (!tg) return; if (!tk.bits && tg.bits) tk.bits = tg.bits; if (!tk.sr && tg.sampleRate) tk.sr = tg.sampleRate; if (!tk.fmt && tg.codec) tk.fmt = tg.codec; if (!tk.dur && tg.durationSec) tk.dur = Math.round(tg.durationSec); }).catch(() => {}); }
   let lastRecent = null; player.on(S => { paintMini(); if (S.track && S.playing && S.track.id !== lastMeta) { lastMeta = S.track.id; enrich(S.track); } if (PM && S.track && S.playing && S.track.id !== lastRecent) { lastRecent = S.track.id; PM.pushRecent(S.track.id); } });
   applySettings(); build(); shiftTimer(); go('home'); boot(); setZone('rail'); window.__kt = { ctx, go, player, router, meta, net, get zone() { return zone; } };
-})();
   if (OT) setTimeout(() => OT.markGood(), 6000);
+})();
