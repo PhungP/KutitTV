@@ -72,12 +72,36 @@
   // Library hub: one rail entry that leads to songs / artists / albums / genres / folders
   S.browse = ctx => { const L = ctx.lib, HUB = [['library', L.tracks.length, 'songs'], ['artists', L.artists.length, ''], ['albums', L.albums.length, ''], ['genres', L.genres.length, ''], ['folders', '', '']];
     return rowsScreen(ctx, { title: t('browse'), items: HUB.map(x => ({ label: t(x[0]), right: x[1] === '' ? '' : x[1] + (x[2] ? ' ' + t(x[2]) : ''), id: x[0] })), open: it => ctx.push(S[it.id](ctx)) }); };
-  S.folders = (ctx, path) => { path = path || []; const L = ctx.lib; let items;
-    if (path.length === 0) items = L.artists.map(a => ({ label: a.name + ' /', right: a.albums.length + '', next: [a.name] }));
-    else if (path.length === 1) items = L.albums.filter(a => a.artist === path[0]).map(a => ({ label: a.title + ' /', right: a.tracks.length + ' ' + t('songs'), next: [path[0], a.id] }));
-    else { const al = L.albums.find(a => a.id === path[1]); return S.albumDetail(ctx, al); }
-    const crumbs = path.length ? [t('folders')].concat(path[1] ? [path[0], (L.albums.find(a => a.id === path[1]) || {}).title] : [path[0]]).join('  /  ') : '';
-    return rowsScreen(ctx, { title: t('folders'), sub: crumbs, items, open: it => ctx.push(S.folders(ctx, it.next)) }); };
+  // ---- Folders: the real folder tree (from track paths), grid or list view, folders first then the tracks inside
+  const folderCache = { rev: -1, n: -1, root: null };
+  function folderTree(L) {
+    if (folderCache.root && folderCache.rev === L.rev && folderCache.n === L.tracks.length) return folderCache.root;
+    const mk = name => ({ name, kids: new Map(), tracks: [], count: 0, art: '' }), root = mk('');
+    for (const tr of L.tracks) { const segs = String(tr.path || '').split('/').filter(Boolean); if (segs.length && segs[segs.length - 1].charAt(0) === '#') segs.pop(); let n = root, chain = [root];
+      for (const sg of segs) { let k = n.kids.get(sg); if (!k) { k = mk(sg); n.kids.set(sg, k); } n = k; chain.push(n); }
+      n.tracks.push(tr); chain.forEach(c => { c.count++; if (!c.art && tr.art) c.art = tr.art; }); }
+    folderCache.rev = L.rev; folderCache.n = L.tracks.length; folderCache.root = root; return root;
+  }
+  const subtreeTracks = n => { let out = []; n.kids.forEach(k => { out = out.concat(subtreeTracks(k)); }); return out.concat(n.tracks); };
+  let folderView = 'grid'; try { folderView = localStorage.getItem('kutittv.folderview') === 'list' ? 'list' : 'grid'; } catch (e) {}
+  S.folders = (ctx, path) => { path = path || []; const L = ctx.lib; let node = folderTree(L);
+    for (const sg of path) { node = node.kids.get(sg) || node; }
+    const dirs = Array.from(node.kids.values()).sort((a, b) => KT.cmp(a.name, b.name)).map(n => ({ dir: n })), trs = node.tracks.map(tr => ({ tr })), items = dirs.concat(trs);
+    const f = frame(t('folders'), (path.length ? path.join('  /  ') + '  ·  ' : '') + dirs.length + ' ' + t('folders').toLowerCase() + '  ·  ' + trs.length + ' ' + t('songs')), self = { el: f.el }, bar = h('div', { class: 'bar' }), host = h('div', { style: 'position:absolute;left:0;right:0;top:104px;bottom:0' });
+    let col = null, zone = 'list', mode = folderView; const grp = KT.Group(bar);
+    const open = it => { if (it.dir) ctx.push(S.folders(ctx, path.concat(it.dir.name))); else playFrom(ctx, node.tracks, node.tracks.indexOf(it.tr)); };
+    const label = it => it.dir ? it.dir.name : it.tr.title, subl = it => it.dir ? it.dir.count + ' ' + t('songs') : it.tr.artist, artUrl = it => it.dir ? it.dir.art : it.tr.art;
+    function mount() { host.innerHTML = ''; Array.prototype.forEach.call(f.el.querySelectorAll('.pager'), e => e.parentNode.removeChild(e)); host.style.left = mode === 'list' ? '24px' : '0'; host.style.right = mode === 'list' ? '24px' : '0';
+      const o = mode === 'list' ? { rows: 7, cell: (it, i, fo) => h('div', { class: 'row' + (fo ? ' f' : '') }, KT.art('th', label(it), label(it), artUrl(it)), h('div', { class: 'main' }, h('div', { class: 'l', text: label(it) }), h('div', { class: 's', text: subl(it) })), h('div', { class: 'r', text: it.dir ? '>' : '' })) }
+        : { cols: 5, rows: 2, cellW: 285, cellH: 348, cell: (it, i, fo) => h('div', { class: 'cell' + (fo ? ' f' : '') }, KT.art('art', label(it), label(it), artUrl(it)), h('div', { class: 't', text: label(it) }), h('div', { class: 's', text: subl(it) })) };
+      col = KT.Collection(Object.assign({ pagerHost: f.el, el: host, items, open, edge: d => { if (d === 'up') { setZone('bar'); return true; } return false; } }, o)); setZone(zone); }
+    function setZone(z) { zone = z; grp.activate(z === 'bar' && self.active); if (col) col.activate(z === 'list' && self.active); }
+    function setMode(m) { mode = folderView = m; try { localStorage.setItem('kutittv.folderview', m); } catch (e) {} const bs = bar.querySelectorAll('.btn'); bs[0].classList.toggle('on', m === 'grid'); bs[1].classList.toggle('on', m === 'list'); mount(); }
+    [{ label: t('viewGrid'), on: mode === 'grid', fn: () => setMode('grid') }, { label: t('viewList'), on: mode === 'list', fn: () => setMode('list') }].concat(node.count ? [{ label: t('playAll'), fn: () => playFrom(ctx, subtreeTracks(node), 0) }] : []).forEach(b => bar.appendChild(grp.bind(h('div', { class: 'btn' + (b.on ? ' on' : ''), 'data-f': '', text: b.label }), b.fn)));
+    f.body.appendChild(bar); f.body.appendChild(host); if (!items.length) host.appendChild(h('div', { class: 'empty', text: t('noMusic') })); else mount();
+    self.enter = () => { self.active = true; setZone(items.length ? 'list' : 'bar'); return true; }; self.leave = () => { self.active = false; grp.activate(false); if (col) col.activate(false); };
+    self.key = k => { if (zone === 'bar') { if (k === 'ok') { grp.ok(); return true; } if (k === 'down' && items.length) { setZone('list'); return true; } return grp.key(k); } return col ? col.key(k) : false; };
+    self.refresh = () => { if (col) col.render(); }; return self; };
 
   // ---- Albums (artwork grid)
   S.albumsGrid = (ctx, title, albums) => { const f = frame(title, albums.length + ' album'), self = { el: f.el }, host = h('div', { style: 'position:absolute;left:0;right:0;top:0;bottom:0' }); f.body.appendChild(host);
