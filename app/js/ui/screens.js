@@ -125,7 +125,7 @@
   // ---- Device picker (music server / output renderer), found by SSDP through the JS service
   S.devices = (ctx, kind) => { const hint = k => [{ label: t(k), right: '', none: true }];
     const sc = rowsScreen(ctx, { title: t(kind === 'server' ? 'server' : 'output'), items: hint('searching'), open: it => { if (!it.none) ctx.net.choose(kind, it); } });
-    ctx.net.find().then(r => { if (sc.dead) return; const dv = r.devices.filter(d => d.kind === kind).map(d => ({ label: d.name, right: (d.cast ? 'Cast  ·  ' : '') + d.ip, d }));
+    ctx.net.find().then(r => { if (sc.dead) return; const dv = r.devices.filter(d => d.kind === kind).map(d => ({ label: d.name, right: (kind === 'renderer' ? (d.cast ? 'Cast  ·  ' : 'UPnP  ·  ') : '') + d.ip, d }));
       const items = (kind === 'renderer' ? [{ label: t('thisTv'), right: ctx.net.output() === 'TV' ? '●' : '', tv: true }] : []).concat(dv); sc.col.set(items.length ? items : hint(r.ok ? 'noDevice' : 'svcFail'), true); });
     const dz = sc.leave; sc.dispose = () => { sc.dead = true; }; return sc; };
 
@@ -159,21 +159,34 @@
     self.enter = () => { self.active = true; return g.activate(true); }; self.leave = () => { self.active = false; g.activate(false); }; self.key = k => k === 'ok' ? (g.ok(), true) : g.key(k); return self; };
 
   // ---- Cloud (OneDrive / Google Drive)
-  S.cloud = ctx => { const C = ctx.cloud, od = C.od, gd = C.gd;
-    const items = () => { const a = [];
+  S.cloud = ctx => { const C = ctx.cloud;
+    const items = () => { const od = C.od, gd = C.gd, a = [{ label: t('setupPhone'), right: 'QR', id: 'setup' }];
       a.push({ label: 'OneDrive', right: !od.configured() ? t('notConfigured') : od.signedIn() ? t('signedIn') : t('signIn'), id: 'od' });
       if (od.signedIn()) a.push({ label: t('signOut') + ' OneDrive', right: '', id: 'od-out' });
       if (gd.configured()) gd.roots().forEach(r => a.push({ label: 'Google Drive  ·  ' + (r.name || r.id), right: '', id: 'gd', root: r })); else a.push({ label: 'Google Drive', right: t('notConfigured'), id: 'gd-none' });
       return a; };
-    const sc = rowsScreen(ctx, { title: t('cloud'), sub: t('cloudSub'), items: items(), open: it => {
-      if (it.id === 'od') { if (!od.configured()) return; if (!od.signedIn()) ctx.push(S.cloudLogin(ctx)); else ctx.push(S.cloudFolder(ctx, 'od', '', 'OneDrive', '')); }
+    const sc = rowsScreen(ctx, { title: t('cloud'), sub: t('cloudSub'), items: items(), open: it => { const od = C.od;
+      if (it.id === 'setup') ctx.push(S.cloudSetup(ctx));
+      else if (it.id === 'od') { if (!od.configured()) return; if (!od.signedIn()) ctx.push(S.cloudLogin(ctx)); else ctx.push(S.cloudFolder(ctx, 'od', '', 'OneDrive', '')); }
       else if (it.id === 'od-out') { od.signOut(); sc.col.set(items()); }
       else if (it.id === 'gd') ctx.push(S.cloudFolder(ctx, 'gd', it.root.id, it.root.name || 'Google Drive', it.root.name || ''));
     } });
     sc.refresh = () => sc.col.set(items(), true); return sc; };
+  S.cloudSetup = ctx => { const f = frame(t('setupPhone'), t('setupSub')), self = { el: f.el }, box = h('div', { class: 'cloudbox setupbox' }); f.body.appendChild(box); let sub = null, dead = false;
+    const say = txt => { box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: txt })); };
+    const show = d => { box.innerHTML = ''; const qr = h('div', { class: 'qr' }), side = h('div', { class: 'qrside' });
+      try { KT.QR.draw(qr, KT.QR.encode(d.url, 'M'), 9); } catch (e) { qr.textContent = ''; }
+      side.appendChild(h('div', { class: 's2', text: t('setupStep1') })); side.appendChild(h('div', { class: 's2', text: t('setupStep2') })); side.appendChild(h('div', { class: 'urlline', text: d.url.replace(/^http:\/\//, '') })); side.appendChild(h('div', { class: 's2 dim', text: t('setupNote') }));
+      box.appendChild(qr); box.appendChild(side); };
+    say(t('cloudWait'));
+    if (!ctx.setupOpen) say(t('cloudFail')); else sub = ctx.setupOpen(m => { if (dead) return; if (!m.returnValue) return say(t('cloudFail') + ' (' + String(m.error || '').slice(0, 50) + ')');
+      if (m.event === 'ready') show(m); else if (m.event === 'saved') { ctx.cloudApply(m.cfg || {}); dead = true; if (sub) sub.cancel(); say(t('setupDone')); setTimeout(() => { ctx.pop(); }, 1600); } });
+    if (!sub && ctx.setupOpen) say(t('cloudFail'));
+    self.enter = () => { self.active = true; return true; }; self.leave = () => { self.active = false; }; self.key = k => { if (k === 'back') { dead = true; if (sub) sub.cancel(); return false; } return true; }; self.dispose = () => { dead = true; if (sub) sub.cancel(); }; return self; };
   S.cloudLogin = ctx => { const od = ctx.cloud.od, f = frame('OneDrive', t('signIn')), self = { el: f.el }, ctl = { cancelled: false };
     const box = h('div', { class: 'cloudbox' }, h('div', { class: 's2', text: t('cloudWait') })); f.body.appendChild(box);
-    od.begin().then(d => { if (ctl.cancelled) return; box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudStep1') })); box.appendChild(h('div', { class: 'big', text: d.url.replace(/^https?:\/\//, '') })); box.appendChild(h('div', { class: 's2', text: t('cloudStep2') })); box.appendChild(h('div', { class: 'code', text: d.userCode })); box.appendChild(h('div', { class: 's2', text: t('cloudStep3') }));
+    od.begin().then(d => { if (ctl.cancelled) return; box.innerHTML = ''; const left = h('div', { class: 'qrside' }), qr = h('div', { class: 'qr' }); try { KT.QR.draw(qr, KT.QR.encode(d.url, 'M'), 8); } catch (e) { /* ignore */ }
+      left.appendChild(h('div', { class: 's2', text: t('cloudStep1') })); left.appendChild(h('div', { class: 'big', text: d.url.replace(/^https?:\/\//, '') })); left.appendChild(h('div', { class: 's2', text: t('cloudStep2') })); left.appendChild(h('div', { class: 'code', text: d.userCode })); left.appendChild(h('div', { class: 's2', text: t('cloudStep3') })); box.classList.add('setupbox'); box.appendChild(qr); box.appendChild(left);
       od.poll(d, ctl).then(ok => { if (ctl.cancelled) return; if (ok) { ctl.cancelled = true; ctx.pop(); ctx.push(S.cloudFolder(ctx, 'od', '', 'OneDrive', '')); } else { box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudFail') })); } }); },
       e => { if (!ctl.cancelled) { box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudFail') + ' (' + String(e && e.message || e).slice(0, 60) + ')' })); } });
     self.enter = () => { self.active = true; return true; }; self.leave = () => { self.active = false; }; self.key = k => { if (k === 'back') { ctl.cancelled = true; return false; } return true; }; self.dispose = () => { ctl.cancelled = true; }; return self; };

@@ -11,3 +11,6 @@ Link phát (`@microsoft.graph.downloadUrl`) hết hạn sau khoảng 1 giờ: m�
 
 ## Google Drive
 Đăng nhập kiểu TV của Google **không** cấp được quyền đọc Drive (`drive.readonly` không nằm trong danh sách được phép của luồng thiết bị), nên dùng thư mục chia sẻ "Anyone with the link" + API key (giới hạn cho Drive API). Điền `gdriveApiKey` và `gdriveRoots`. Đổi lại: thư mục phải công khai theo liên kết; Google có thể giới hạn lượt tải.
+
+## Cài đặt từ điện thoại (QR) — 0.11.0
+Đám mây → "Cài đặt từ điện thoại" hiện mã QR. Điện thoại (cùng LAN) quét, mở biểu mẫu do JS service phục vụ (`setupOpen`: cổng ngẫu nhiên, mã một lần dùng, tự đóng sau khi gửi/10 phút/khi thoát màn hình), nhập OneDrive Client ID, Google API key, thư mục Drive (mỗi dòng `Tên | liên kết`). Giá trị lưu ở `localStorage` (`kutittv.cloudcfg`) và ưu tiên hơn `cloud-config*.js`. **Gửi qua HTTP thường trong LAN, không mã hóa.** Màn hình đăng nhập OneDrive cũng có QR của địa chỉ xác minh (mã vẫn phải gõ). Chưa thử với tài khoản thật.

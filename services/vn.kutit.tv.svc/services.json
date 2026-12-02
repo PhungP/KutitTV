@@ -24,6 +24,10 @@
         {
           "name": "castCmd",
           "public": true
+        },
+        {
+          "name": "setupOpen",
+          "public": true
         }
       ]
     }

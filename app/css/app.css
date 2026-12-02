@@ -78,3 +78,5 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 .next b{margin-right:18px}.next b:first-child{color:var(--dim);letter-spacing:.04em}
 
 .cloudbox{padding-top:20px}.cloudbox .s2{font-size:30px;color:var(--dim);margin:18px 0}.cloudbox .big{font-size:56px;font-weight:300}.cloudbox .code{font-size:140px;font-weight:200;letter-spacing:.12em;color:var(--accent);line-height:1.1}
+
+.setupbox{display:flex;gap:70px;align-items:flex-start}.setupbox .qr{flex:none;border-radius:16px;overflow:hidden}.setupbox .qrside{flex:1;min-width:0}.setupbox .urlline{font-size:28px;font-weight:300;word-break:break-all}.setupbox .dim{font-size:24px;opacity:.7}.setupbox .code{font-size:110px}.setupbox .big{font-size:44px}

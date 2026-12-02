@@ -24,6 +24,7 @@
   "js/engine/playlist-manager.js",
   "js/engine/artwork.js",
   "js/engine/art-online.js",
+  "js/engine/qr.js",
   "js/engine/cloud.js",
   "js/engine/metadata.js",
   "js/engine/network-source.js",

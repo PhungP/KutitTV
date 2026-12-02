@@ -4,12 +4,14 @@
 // One-shot calls: the service is started on demand and may die ~5 s after the last call (measured); nothing here relies on staying alive.
 var Service = require('webos-service');
 var dgram = require('dgram'), http = require('http'), url = require('url');
-var ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
+var setup = require('./setup.js'), ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
 var service = new Service('vn.kutit.tv.svc');
 
-var TARGETS = ['urn:schemas-upnp-org:device:MediaServer:1', 'urn:schemas-upnp-org:device:MediaRenderer:1'];
+// Some renderers (JBL L75ms, measured) answer only the version-2 / service-type searches, so MediaRenderer:1 alone misses them
+var TARGETS = ['urn:schemas-upnp-org:device:MediaServer:1', 'urn:schemas-upnp-org:device:MediaRenderer:1', 'urn:schemas-upnp-org:device:MediaRenderer:2', 'urn:schemas-upnp-org:service:AVTransport:1', 'urn:schemas-upnp-org:service:AVTransport:2'];
 
-function discover(waitMs, cb) {
+function discover(waitMs, cb, opt) {
+  opt = opt || {}; var targets = opt.st && opt.st.length ? opt.st : TARGETS, dest = opt.host && isLan(opt.host) ? opt.host : ssdp.MCAST;
   var found = [], done = false, sock;
   function finish() { if (done) return; done = true; try { sock.close(); } catch (e) {} cb({ ok: true, devices: ssdp.dedupe(found, 64) }); }
   try { sock = dgram.createSocket('udp4'); } catch (e) { return cb({ ok: false, error: String(e) }); }
@@ -18,7 +20,7 @@ function discover(waitMs, cb) {
   sock.bind(0, function () {
     try { sock.addMembership(ssdp.MCAST); } catch (e) { /* send-only still works */ }
     // two rounds: UDP is lossy
-    [0, 600].forEach(function (delay) { setTimeout(function () { TARGETS.forEach(function (st) { var m = Buffer.from(ssdp.buildMSearch(st, { mx: 2 })); sock.send(m, 0, m.length, ssdp.PORT, ssdp.MCAST, function () {}); }); }, delay); });
+    [0, 600].forEach(function (delay) { setTimeout(function () { targets.forEach(function (st) { var m = Buffer.from(ssdp.buildMSearch(st, { mx: 2 })); sock.send(m, 0, m.length, ssdp.PORT, dest, function () {}); }); }, delay); });
     setTimeout(finish, Math.max(1500, Math.min(waitMs || 3500, 8000)));
   });
 }
@@ -74,5 +76,12 @@ function castCmd(message) {
 service.register('castDiscover', function (message) { castDiscover((message.payload || {}).waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }); });
 service.register('castOpen', castOpen, function (message) { var ip = String((message.payload || {}).ip || ''); if (casts[ip] && casts[ip].msg === message) { try { casts[ip].client.close(); } catch (e) {} delete casts[ip]; } });
 service.register('castCmd', castCmd);
-service.register('discover', function (message) { var p = message.payload || {}; discover(p.waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }); });
+var setups = [];   // phone setup pages held open by the app's subscription (setupOpen)
+service.register('setupOpen', function (message) {
+  setups.forEach(function (x) { try { x.h.close(); } catch (e) {} }); setups = [];
+  setup.open({ onSave: function (cfg) { try { message.respond({ returnValue: true, event: 'saved', cfg: cfg }); } catch (e) {} } }).then(function (h) {
+    setups.push({ h: h, msg: message }); message.respond({ returnValue: true, event: 'ready', url: h.url, ip: h.ip, port: h.port });
+  }, function (e) { message.respond({ returnValue: false, error: String(e && e.message || e) }); });
+}, function (message) { setups = setups.filter(function (x) { if (x.msg === message) { try { x.h.close(); } catch (e) {} return false; } return true; }); });
+service.register('discover', function (message) { var p = message.payload || {}; discover(p.waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }, { st: Array.isArray(p.st) ? p.st.map(String).slice(0, 6) : null, host: p.host }); });
 service.register('range', function (message) { range(message.payload || {}, function (o) { o.returnValue = !!o.ok; try { message.respond(o); } catch (e) {} }); });

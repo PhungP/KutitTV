@@ -46,11 +46,16 @@
     if (ota.s === 'avail') { ota.s = 'installing'; done(); run(async () => { await OT.install(ota.info); ota.s = 'ready'; }); return; }
     ota.s = 'checking'; done(); run(async () => { const r = await OT.check(); ota.info = r; ota.s = r.available ? 'avail' : 'latest'; });
   }
-  const CFG = Object.assign({ onedriveClientId: '', gdriveApiKey: '', gdriveRoots: [] }, window.KT_CLOUD_CFG || {}), cloudFetch = window.fetch ? window.fetch.bind(window) : null;
-  const cloudSvc = KT.Cloud ? { od: KT.Cloud.OneDrive({ clientId: CFG.onedriveClientId, fetch: cloudFetch, store: window.localStorage }), gd: KT.Cloud.GDrive({ apiKey: CFG.gdriveApiKey, roots: CFG.gdriveRoots.map(r => ({ id: KT.Cloud.driveFolderId(r.id || r.link || r) || '', name: r.name || '' })).filter(r => r.id), fetch: cloudFetch }) } : null;
+  const cloudFetch = window.fetch ? window.fetch.bind(window) : null, CFGKEY = 'kutittv.cloudcfg';
+  const loadCfg = () => { let u = {}; try { u = JSON.parse(window.localStorage.getItem(CFGKEY) || '{}') || {}; } catch (e) { u = {}; } const base = Object.assign({ onedriveClientId: '', gdriveApiKey: '', gdriveRoots: [] }, window.KT_CLOUD_CFG || {});
+    return { onedriveClientId: u.onedriveClientId || base.onedriveClientId, gdriveApiKey: u.gdriveApiKey || base.gdriveApiKey, gdriveRoots: (u.gdriveRoots && u.gdriveRoots.length) ? u.gdriveRoots : base.gdriveRoots }; };
+  const buildCloud = () => { const CFG = loadCfg(); return { od: KT.Cloud.OneDrive({ clientId: CFG.onedriveClientId, fetch: cloudFetch, store: window.localStorage }), gd: KT.Cloud.GDrive({ apiKey: CFG.gdriveApiKey, roots: CFG.gdriveRoots.map(r => ({ id: KT.Cloud.driveFolderId(r.id || r.link || r) || '', name: r.name || '' })).filter(r => r.id), fetch: cloudFetch }) }; };
+  const cloudSvc = KT.Cloud ? buildCloud() : null;
+  const cloudApply = cfg => { if (!cloudSvc) return; try { window.localStorage.setItem(CFGKEY, JSON.stringify({ onedriveClientId: cfg.onedriveClientId || '', gdriveApiKey: cfg.gdriveApiKey || '', gdriveRoots: cfg.gdriveRoots || [] })); } catch (e) { /* ignore */ } Object.assign(cloudSvc, buildCloud()); };
+  const setupOpen = onMsg => window.PalmServiceBridge ? KT.discovery.lunaSub(window.PalmServiceBridge)('setupOpen', {}, onMsg) : null;
   const NAV = ['home', 'now', 'browse', 'search', 'playlists', 'cloud', 'settings'];
   let railIdx = 0, curId = 'home', zone = 'rail', stack = [], rail, stageHost, mini, railEls = [];
-  const ctx = { lib, player, settings, cloud: cloudSvc, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
+  const ctx = { lib, player, settings, cloud: cloudSvc, cloudApply, setupOpen, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
     onFav(tk) { if (PM) { if (PM.isFav(tk.id) !== !!tk.fav) PM.toggleFav(tk.id); } } };
   function paintStatus() { const d = document.querySelector('.demo'); if (d) d.textContent = real ? status() : t('demo'); }
   async function rescan() {
