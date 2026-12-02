@@ -1,0 +1,11 @@
+{
+  "id": "vn.kutit.spike",
+  "version": "0.0.2",
+  "vendor": "Phan Kim Phung",
+  "type": "web",
+  "main": "index.html",
+  "title": "KutitTV Spike",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080"
+}

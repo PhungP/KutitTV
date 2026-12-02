@@ -1,0 +1,7 @@
+{
+  "id": "vn.kutit.tv.svc",
+  "description": "KutitTV network helper",
+  "services": [
+    { "name": "vn.kutit.tv.svc", "commands": [ { "name": "discover", "public": true }, { "name": "range", "public": true } ] }
+  ]
+}

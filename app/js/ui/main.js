@@ -1,0 +1,113 @@
+(function () {
+  const KT = window.KT, h = KT.h, t = k => KT.i18n.t(k), root = document.getElementById('root');
+  const KEY = 'kutittv.settings.v1', settings = { lang: 'vi', margin: 5, shift: false, theme: 'min', server: '' };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  // REAL mode = a music server (UPnP MediaServer device.xml URL) is set. Otherwise the Phase 1 sample data + StubPlayer (clearly labelled "sample data").
+  const real = !!settings.server, store = real ? KT.storage.auto() : null;
+  let lib, player, router = null, LM = null, PM = null, artwork = null, idx = null, idxRev = -1;
+  const scan = { state: 'idle', tracks: 0, containers: 0, error: '', total: 0 };
+  if (real) {
+    LM = KT.LibraryManager.LibraryManager(); lib = LM.lib; PM = KT.PlaylistManager(store.small);
+    const audio = new Audio(); audio.preload = 'auto';
+    router = KT.OutputRouter(KT.HtmlAudioPlayer(() => audio));
+    player = KT.PlaybackController(router, { storage: store.small, resolve: id => lib.byId[id] || null, probe: KT.NetworkSource.fetchProbe(window.fetch.bind(window), window.AbortController) });
+    artwork = KT.artworkMgr = KT.ArtworkManager(url => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(); im.onerror = () => rej(new Error('img')); im.src = url; }));
+  } else { lib = KT.fixtures.build(7); player = KT.StubPlayer(); lib.tracks.forEach(x => { x.fav = x.fav; }); }
+  // ---- network: discovery through the JS service, server/output selection
+  const luna = window.PalmServiceBridge ? KT.discovery.lunaBridge(window.PalmServiceBridge) : async () => ({ returnValue: false, error: 'no PalmServiceBridge' }), xhr = KT.NetworkSource.xhrHttp(XMLHttpRequest);
+  let outputName = 'TV', outputKey = 'tv';
+  let rcClient = null, volume = null;   // volume of the selected network renderer (null = unknown / TV)
+  const refreshVolume = async () => { volume = null; if (!rcClient || !rcClient.hasRenderingControl) return; try { const r = await rcClient.getVolume(); volume = r && r.ok ? r.volume : null; } catch (e) { volume = null; } if (curId === 'now') go('now', true); };
+  const net = {
+    find: () => KT.discovery.find(luna, xhr), output: () => outputName,
+    volume: () => volume, canVolume: () => !!(rcClient && rcClient.hasRenderingControl && volume !== null),
+    async setVolume(delta) { if (!rcClient || volume === null) return; const v = Math.max(0, Math.min(100, volume + delta)); try { const r = await rcClient.setVolume(v); if (r && r.ok) volume = v; } catch (e) { /* keep old value */ } if (curId === 'now') go('now', true); },
+    // manual entry: verify it really is a MediaServer before saving
+    async setServerUrl(v) { if (!/^https?:\/\/[^\s/]+/i.test(v)) return 'http://…'; const d = await KT.NetworkSource.describe(xhr, v); if (!d.ok) return t('badServer') + ': ' + d.error; settings.server = v; applySettings(); KT.storage.auto().big.remove('library').then(() => location.reload(), () => location.reload()); return null; },
+    choose(kind, it) {
+      if (kind === 'server') { settings.server = it.d.location; applySettings(); KT.storage.auto().big.remove('library').then(() => location.reload(), () => location.reload()); return; }
+      if (!router) return; const was = player.state.playing || player.state.status === 'loading' || player.state.status === 'buffering';
+      if (outputKey !== 'tv') router.unregister(outputKey);
+      if (it.tv) { const at = router.use('tv'); outputKey = 'tv'; outputName = 'TV'; rcClient = null; volume = null; player.reload(at, was); }
+      else { outputKey = 'r:' + it.d.udn; rcClient = window.G2P.avtransport.client(it.d.desc, xhr); router.register(outputKey, it.d.name, KT.UpnpRendererPlayer(rcClient)); refreshVolume(); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
+      pop(); go('settings', true);
+    },
+  };
+  const meta = real ? KT.MetadataReader(KT.discovery.rangeHttp(luna)) : null; let lastMeta = null;
+  const searchIndexOf = () => { if (!idx || idxRev !== lib.rev) { idx = KT.search.build(lib.tracks, x => [x.title, x.artist, x.album]); idxRev = lib.rev; } return idx; };
+  const status = () => (scan.state === 'scanning' ? t('scanning') + ' · ' + scan.tracks : scan.state === 'error' ? t('scanFail') + ': ' + scan.error : real ? lib.tracks.length + ' ' + t('songs') : '');
+  const OT = window.KT_OTA || null, ota = { s: 'idle', info: null, msg: '' };
+  function otaText() { const k = { idle: 'otaCheck', checking: 'otaChecking', latest: 'otaLatest', avail: 'otaAvail', installing: 'otaInstalling', ready: 'otaReady', error: 'otaError' }[ota.s]; return (OT ? 'v' + OT.version + '  ·  ' : '') + t(k) + (ota.s === 'avail' ? ' v' + ota.info.version : '') + (ota.s === 'error' ? ' (' + ota.msg + ')' : ''); }
+  async function otaAct(done) {
+    if (!OT) return; const run = async fn => { try { await fn(); } catch (e) { ota.s = 'error'; ota.msg = String(e && e.message || e).slice(0, 40); } done(); };
+    if (ota.s === 'ready') { location.reload(); return; } if (ota.s === 'checking' || ota.s === 'installing') return;
+    if (ota.s === 'avail') { ota.s = 'installing'; done(); run(async () => { await OT.install(ota.info); ota.s = 'ready'; }); return; }
+    ota.s = 'checking'; done(); run(async () => { const r = await OT.check(); ota.info = r; ota.s = r.available ? 'avail' : 'latest'; });
+  }
+  const NAV = ['home', 'now', 'browse', 'search', 'playlists', 'settings'];
+  let railIdx = 0, curId = 'home', zone = 'rail', stack = [], rail, stageHost, mini, railEls = [];
+  const ctx = { lib, player, settings, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
+    onFav(tk) { if (PM) { if (PM.isFav(tk.id) !== !!tk.fav) PM.toggleFav(tk.id); } } };
+  function paintStatus() { const d = document.querySelector('.demo'); if (d) d.textContent = real ? status() : t('demo'); }
+  async function rescan() {
+    if (!real || scan.state === 'scanning') return; scan.state = 'scanning'; scan.cancel = false; scan.tracks = 0; scan.error = ''; paintStatus();
+    const http = KT.NetworkSource.xhrHttp(XMLHttpRequest), d = await KT.NetworkSource.describe(http, settings.server);
+    if (!d.ok) { scan.state = 'error'; scan.error = d.error; paintStatus(); return; }
+    try { const r = await KT.NetworkSource.scan(http, d.cd, { src: settings.server, shouldCancel: () => scan.cancel, onProgress: p => { scan.tracks = p.tracks; scan.containers = p.containers; paintStatus(); } });
+      if (r.summary.cancelled) { scan.state = 'idle'; paintStatus(); return; }
+      LM.removeSource(settings.server); LM.addSourceTracks(r.tracks); markFavs(); scan.state = 'idle'; scan.total = r.tracks.length; scan.summary = r.summary;
+      store.big.save('library', 1, LM.snapshot()); }
+    catch (e) { scan.state = 'error'; scan.error = String(e && e.message || e); }
+    paintStatus(); if (curId === 'home' || curId === 'browse' || curId === 'settings') go(curId, true);
+  }
+  function markFavs() { if (PM) lib.tracks.forEach(x => { x.fav = PM.isFav(x.id); }); }
+  const marks = window.__marks = [['js', Math.round(performance.now())]], mk = n => marks.push([n, Math.round(performance.now())]);
+  async function boot() {
+    if (!real) return; mk('boot'); await PM.load(); mk('pm'); const snap = await store.big.load('library', 1); mk('idb:' + (snap ? snap.length : 0)); if (snap && snap.length) { LM.restore(snap); markFavs(); mk('restore'); }
+    await player.restore(); mk('session'); paintStatus(); if (curId === 'home') go('home', true); mk('painted'); if (!lib.tracks.length) rescan();
+  }
+  // leaving the app freezes JS, so a network renderer would keep playing with nobody tracking it: pause it first (the TV's own audio is stopped by webOS)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (outputKey !== 'tv') player.pause(); if (player.flush) player.flush(); } });
+
+  function applySettings() { KT.i18n.set(settings.lang); document.documentElement.lang = settings.lang; document.documentElement.setAttribute('data-theme', settings.theme === 'glass' ? 'glass' : 'min'); const m = settings.margin / 100; document.documentElement.style.setProperty('--safe-x', Math.round(1920 * m) + 'px'); document.documentElement.style.setProperty('--safe-y', Math.round(1080 * m) + 'px'); try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} }
+  function change(id) { if (id === 'lang') settings.lang = settings.lang === 'vi' ? 'en' : 'vi'; if (id === 'margin') settings.margin = settings.margin >= 7 ? 0 : settings.margin + (settings.margin === 0 ? 3 : 2); if (id === 'shift') settings.shift = !settings.shift; if (id === 'theme') settings.theme = settings.theme === 'glass' ? 'min' : 'glass'; applySettings(); if (id === 'lang') { const keep = railIdx; build(); railIdx = keep; go('settings', true); } shiftTimer(); }
+  let shiftIv = null, shiftN = 0; function shiftTimer() { if (shiftIv) { clearInterval(shiftIv); shiftIv = null; } root.style.transform = ''; if (settings.shift) shiftIv = setInterval(() => { shiftN = (shiftN + 1) % 4; const o = [[0, 0], [4, 2], [-4, -2], [2, -4]][shiftN]; root.style.transform = 'translate(' + o[0] + 'px,' + o[1] + 'px)'; }, 60000); }
+
+  function build() {
+    root.innerHTML = ''; const fr = h('div', { class: 'frame' }); rail = h('div', { class: 'rail' }); stageHost = h('div', {}); fr.appendChild(rail); fr.appendChild(stageHost); root.appendChild(fr);
+    rail.appendChild(h('div', { class: 'brand' }, 'Kutit', h('b', { text: 'TV' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
+    mini = h('div', { style: 'position:absolute;left:0;bottom:0;width:calc(var(--rail-w) - 30px);font-size:22px;color:var(--dim);line-height:1.35' }); rail.appendChild(mini);
+    root.appendChild(h('div', { class: 'demo', style: 'position:absolute;right:calc(var(--safe-x));top:18px;font-size:16px;letter-spacing:.12em;color:#4a4843' , text: real ? status() : t('demo') }));
+    paintRail(); paintMini();
+  }
+  function paintRail() { railEls.forEach((el, i) => { el.classList.toggle('cur', NAV[i] === curId && !(zone === 'rail' && railIdx === i)); el.classList.toggle('f', zone === 'rail' && railIdx === i); }); }
+  function paintMini() { const s = player.state; mini.innerHTML = ''; if (!s.track) return; mini.appendChild(h('div', { style: 'color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: s.track.title })); mini.appendChild(h('div', { style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:20px', text: (s.playing ? t('now') : t('pause')) + '  ·  ' + KT.fmtTime(s.pos) })); }
+  const top = () => stack[stack.length - 1];
+  function show(scr) { stageHost.innerHTML = ''; stageHost.appendChild(scr.el); rail.style.display = scr.wide ? 'none' : ''; }
+  function setZone(z) { zone = z; const s = top(); if (z === 'stage') { if (!(s && s.enter && s.enter())) zone = 'rail'; } else if (s && s.leave) s.leave(); paintRail(); }
+  function dispose(s) { if (s && s.leave) s.leave(); if (s && s.dispose) s.dispose(); }
+  function go(id, keepZone) { stack.forEach(dispose); stack = []; curId = id; if (NAV.indexOf(id) >= 0) railIdx = NAV.indexOf(id); const s = KT.screens[id](ctx); stack.push(s); show(s); paintRail(); if (!keepZone || zone === 'stage') { zone = 'rail'; setZone('stage'); } }
+  function push(s) { const prev = top(); if (prev && prev.leave) prev.leave(); stack.push(s); show(s); zone = 'rail'; setZone('stage'); }
+  function pop() { if (stack.length < 2) return false; const s = stack.pop(); dispose(s); const p = top(); show(p); zone = 'rail'; setZone('stage'); if (p.refresh) p.refresh(); return true; }
+  function exitApp() { try { if (window.webOSSystem && webOSSystem.platformBack) return webOSSystem.platformBack(); } catch (e) {} try { window.close(); } catch (e) {} }
+
+  document.addEventListener('keydown', e => {
+    const k = KT.nav.keyName(e.keyCode); if (!k) return; e.preventDefault();
+    if (k === 'play') return player.play(); if (k === 'pause') return player.pause(); if (k === 'playpause') return player.toggle(); if (k === 'stop') { player.pause(); player.seek(0); return; }
+    if (k === 'ff') return player.seek(player.state.pos + 10); if (k === 'rw') return player.seek(player.state.pos - 10); if (k === 'next') return player.next(); if (k === 'prev') return player.prev();
+    if (zone === 'rail') {
+      if (k === 'up') { if (railIdx > 0) railIdx--; paintRail(); } else if (k === 'down') { if (railIdx < NAV.length - 1) railIdx++; paintRail(); }
+      else if (k === 'ok') go(NAV[railIdx]); else if (k === 'right') { if (NAV[railIdx] !== curId) go(NAV[railIdx]); else setZone('stage'); }
+      else if (k === 'back') { if (curId !== 'home') { railIdx = 0; go('home'); } else exitApp(); }
+      return;
+    }
+    const s = top(); if (k === 'back') { if (s.key && s.key('back')) return; if (pop()) return; if (s.wide) { go('home'); return; } setZone('rail'); return; }
+    if (s.key(k)) return;
+    if (k === 'left') { if (s.wide) return; setZone('rail'); }
+  });
+  // fill in technical info the server did not give (bit depth, sample rate, codec) from the file's own tags, read through the service
+  function enrich(tk) { if (!meta || (tk.bits && tk.sr && tk.fmt)) return; meta.read(tk).then(tg => { if (!tg) return; if (!tk.bits && tg.bits) tk.bits = tg.bits; if (!tk.sr && tg.sampleRate) tk.sr = tg.sampleRate; if (!tk.fmt && tg.codec) tk.fmt = tg.codec; if (!tk.dur && tg.durationSec) tk.dur = Math.round(tg.durationSec); }).catch(() => {}); }
+  let lastRecent = null; player.on(S => { paintMini(); if (S.track && S.playing && S.track.id !== lastMeta) { lastMeta = S.track.id; enrich(S.track); } if (PM && S.track && S.playing && S.track.id !== lastRecent) { lastRecent = S.track.id; PM.pushRecent(S.track.id); } });
+  applySettings(); build(); shiftTimer(); go('home'); boot(); setZone('rail'); window.__kt = { ctx, go, player, router, meta, net, get zone() { return zone; } };
+})();
+  if (OT) setTimeout(() => OT.markGood(), 6000);

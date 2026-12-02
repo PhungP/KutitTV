@@ -1,0 +1,11 @@
+/* KutitTV design tokens. 1920x1080 canvas (LG web apps do not render a 4K UI); every size is in px and meets the LG checklist (text >= 20 px, targets >= 75 px). */
+:root {
+  --bg: #0a0a0b; --bg-raise: #141417; --fg: #f4f2ed; --dim: #a19d95; --faint: #67645e; --line: rgba(255,255,255,.14);
+  --accent: #f0b35a;                 /* the only colour: now-playing marker, progress, focus underline accents */
+  --focus-bg: #f4f2ed; --focus-fg: #0a0a0b;
+  --safe-x: 96px; --safe-y: 54px;    /* 5% overscan-safe margin, adjustable in Settings */
+  --rail-w: 330px; --gap: 48px;
+  --font: "LG Smart UI", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --fs-body: 28px; --fs-small: 22px; --fs-h1: 96px; --fs-h2: 40px; --fs-hero: 112px;
+  --row-h: 88px; --btn-h: 80px;
+}

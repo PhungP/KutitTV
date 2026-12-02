@@ -1,0 +1,11 @@
+ref/
+build/
+dist/
+soak/
+spike/build/
+node_modules/
+.claude/
+.DS_Store
+*.pem
+*.key
+*.ipk

@@ -1,0 +1,8 @@
+{
+  "name": "kutittv",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KutitTV - premium music player for LG webOS (Phase 1 prototype)",
+  "author": "Phan Kim Phụng (https://github.com/PhungP)",
+  "scripts": { "test": "node --test tests/" }
+}

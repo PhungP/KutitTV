@@ -1,0 +1,7 @@
+{
+  "id": "vn.kutit.spike.svc",
+  "description": "KutitTV spike service (throw-away probe)",
+  "services": [
+    { "name": "vn.kutit.spike.svc", "commands": [ { "name": "probe", "public": true } ] }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "name": "vn.kutit.spike.svc", "version": "1.0.0", "description": "KutitTV spike service", "main": "svc.js" }
