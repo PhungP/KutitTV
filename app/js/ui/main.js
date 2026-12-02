@@ -44,9 +44,11 @@
     if (ota.s === 'avail') { ota.s = 'installing'; done(); run(async () => { await OT.install(ota.info); ota.s = 'ready'; }); return; }
     ota.s = 'checking'; done(); run(async () => { const r = await OT.check(); ota.info = r; ota.s = r.available ? 'avail' : 'latest'; });
   }
-  const NAV = ['home', 'now', 'browse', 'search', 'playlists', 'settings'];
+  const CFG = Object.assign({ onedriveClientId: '', gdriveApiKey: '', gdriveRoots: [] }, window.KT_CLOUD_CFG || {}), cloudFetch = window.fetch ? window.fetch.bind(window) : null;
+  const cloudSvc = KT.Cloud ? { od: KT.Cloud.OneDrive({ clientId: CFG.onedriveClientId, fetch: cloudFetch, store: window.localStorage }), gd: KT.Cloud.GDrive({ apiKey: CFG.gdriveApiKey, roots: CFG.gdriveRoots.map(r => ({ id: KT.Cloud.driveFolderId(r.id || r.link || r) || '', name: r.name || '' })).filter(r => r.id), fetch: cloudFetch }) } : null;
+  const NAV = ['home', 'now', 'browse', 'search', 'playlists', 'cloud', 'settings'];
   let railIdx = 0, curId = 'home', zone = 'rail', stack = [], rail, stageHost, mini, railEls = [];
-  const ctx = { lib, player, settings, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
+  const ctx = { lib, player, settings, cloud: cloudSvc, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
     onFav(tk) { if (PM) { if (PM.isFav(tk.id) !== !!tk.fav) PM.toggleFav(tk.id); } } };
   function paintStatus() { const d = document.querySelector('.demo'); if (d) d.textContent = real ? status() : t('demo'); }
   async function rescan() {

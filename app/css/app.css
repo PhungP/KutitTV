@@ -76,3 +76,5 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 .btn.ic{width:96px;padding:0;justify-content:center;margin-right:14px}.btn.ic.big{width:128px}.btn.ic .ic{display:inline-flex;position:relative}.btn.ic .badge{position:absolute;font-size:20px;font-weight:700;margin:-26px 0 0 28px}
 .nphint{height:36px;margin-top:2px;font-size:24px;color:var(--dim)}
 .next b{margin-right:18px}.next b:first-child{color:var(--dim);letter-spacing:.04em}
+
+.cloudbox{padding-top:20px}.cloudbox .s2{font-size:30px;color:var(--dim);margin:18px 0}.cloudbox .big{font-size:56px;font-weight:300}.cloudbox .code{font-size:140px;font-weight:200;letter-spacing:.12em;color:var(--accent);line-height:1.1}

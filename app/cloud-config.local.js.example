@@ -1,0 +1,6 @@
+// Copy to cloud-config.local.js and fill in. This file is git-ignored.
+window.KT_CLOUD_CFG = {
+  onedriveClientId: '00000000-0000-0000-0000-000000000000',   // Application (client) ID from Microsoft Entra
+  gdriveApiKey: '',                                           // Google API key restricted to the Drive API
+  gdriveRoots: [ { name: 'Music', link: 'https://drive.google.com/drive/folders/XXXXXXXX' } ]   // folders shared as "anyone with the link"
+};

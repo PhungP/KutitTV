@@ -9,3 +9,4 @@ node_modules/
 *.pem
 *.key
 *.ipk
+app/cloud-config.local.js

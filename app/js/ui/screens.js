@@ -158,6 +158,38 @@
     tiles(t('favorites'), favs, x => x.art, x => x.title, x => playFrom(ctx, favs, favs.indexOf(x)));
     self.enter = () => { self.active = true; return g.activate(true); }; self.leave = () => { self.active = false; g.activate(false); }; self.key = k => k === 'ok' ? (g.ok(), true) : g.key(k); return self; };
 
+  // ---- Cloud (OneDrive / Google Drive)
+  S.cloud = ctx => { const C = ctx.cloud, od = C.od, gd = C.gd;
+    const items = () => { const a = [];
+      a.push({ label: 'OneDrive', right: !od.configured() ? t('notConfigured') : od.signedIn() ? t('signedIn') : t('signIn'), id: 'od' });
+      if (od.signedIn()) a.push({ label: t('signOut') + ' OneDrive', right: '', id: 'od-out' });
+      if (gd.configured()) gd.roots().forEach(r => a.push({ label: 'Google Drive  ·  ' + (r.name || r.id), right: '', id: 'gd', root: r })); else a.push({ label: 'Google Drive', right: t('notConfigured'), id: 'gd-none' });
+      return a; };
+    const sc = rowsScreen(ctx, { title: t('cloud'), sub: t('cloudSub'), items: items(), open: it => {
+      if (it.id === 'od') { if (!od.configured()) return; if (!od.signedIn()) ctx.push(S.cloudLogin(ctx)); else ctx.push(S.cloudFolder(ctx, 'od', '', 'OneDrive', '')); }
+      else if (it.id === 'od-out') { od.signOut(); sc.col.set(items()); }
+      else if (it.id === 'gd') ctx.push(S.cloudFolder(ctx, 'gd', it.root.id, it.root.name || 'Google Drive', it.root.name || ''));
+    } });
+    sc.refresh = () => sc.col.set(items(), true); return sc; };
+  S.cloudLogin = ctx => { const od = ctx.cloud.od, f = frame('OneDrive', t('signIn')), self = { el: f.el }, ctl = { cancelled: false };
+    const box = h('div', { class: 'cloudbox' }, h('div', { class: 's2', text: t('cloudWait') })); f.body.appendChild(box);
+    od.begin().then(d => { if (ctl.cancelled) return; box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudStep1') })); box.appendChild(h('div', { class: 'big', text: d.url.replace(/^https?:\/\//, '') })); box.appendChild(h('div', { class: 's2', text: t('cloudStep2') })); box.appendChild(h('div', { class: 'code', text: d.userCode })); box.appendChild(h('div', { class: 's2', text: t('cloudStep3') }));
+      od.poll(d, ctl).then(ok => { if (ctl.cancelled) return; if (ok) { ctl.cancelled = true; ctx.pop(); ctx.push(S.cloudFolder(ctx, 'od', '', 'OneDrive', '')); } else { box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudFail') })); } }); },
+      e => { if (!ctl.cancelled) { box.innerHTML = ''; box.appendChild(h('div', { class: 's2', text: t('cloudFail') + ' (' + String(e && e.message || e).slice(0, 60) + ')' })); } });
+    self.enter = () => { self.active = true; return true; }; self.leave = () => { self.active = false; }; self.key = k => { if (k === 'back') { ctl.cancelled = true; return false; } return true; }; self.dispose = () => { ctl.cancelled = true; }; return self; };
+  S.cloudFolder = (ctx, prov, id, name, path) => { const src = ctx.cloud[prov], state = { dead: false }; let sc;
+    const msg = txt => [{ label: txt, right: '', none: true }];
+    sc = rowsScreen(ctx, { title: name, sub: path || (prov === 'od' ? 'OneDrive' : 'Google Drive'), items: msg(t('scanning') + '…'), open: it => {
+      if (it.none) return; if (it.dir) ctx.push(S.cloudFolder(ctx, prov, it.dir.id, it.dir.name, (path ? path + ' / ' : '') + it.dir.name)); else if (it.all) playFrom(ctx, it.files, 0); else playFrom(ctx, it.files, it.i); } });
+    sc.dispose = () => { state.dead = true; };
+    src.list(id, name, path || name).then(r => { if (state.dead) return; const items = [];
+      if (r.files.length) items.push({ label: t('playAll'), right: r.files.length + ' ' + t('songs'), all: true, files: r.files });
+      r.folders.sort((a, b) => KT.cmp(a.name, b.name)).forEach(d => items.push({ label: d.name, right: '>', dir: d }));
+      r.files.forEach((tr, i) => items.push({ label: tr.title, sub: tr.artist || '', right: tr.fmt + (tr.size ? '  ' + (tr.size / 1048576).toFixed(1) + ' MB' : ''), files: r.files, i }));
+      sc.col.set(items.length ? items : msg(t('none'))); },
+      e => { if (state.dead) return; if (String(e && e.message) === 'signin') { ctx.pop(); return; } sc.col.set(msg(t('cloudFail') + ' (' + String(e && e.message || e).slice(0, 40) + ')')); });
+    return sc; };
+
   // ---- Search
   S.search = ctx => { const f = frame(t('search'), ''), self = { el: f.el }; let q = '', zone = 'kb';
     const idx = ctx.searchIndex, kb = h('div', { class: 'kb' }), box = h('div', { class: 'qbox ph', text: t('typeToSearch') }), keys = h('div', { class: 'keys' }), g = KT.Group(kb);
