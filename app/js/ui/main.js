@@ -67,7 +67,7 @@
     await player.restore(); mk('session'); paintStatus(); if (curId === 'home') go('home', true); mk('painted'); if (!lib.tracks.length) rescan();
   }
   // leaving the app freezes JS, so a network renderer would keep playing with nobody tracking it: pause it first (the TV's own audio is stopped by webOS)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (outputKey !== 'tv') player.pause(); if (player.flush) player.flush(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (player.flush) player.flush(); } });
 
   function applySettings() { KT.i18n.set(settings.lang); document.documentElement.lang = settings.lang; document.documentElement.setAttribute('data-theme', settings.theme === 'glass' ? 'glass' : 'min'); const m = settings.margin / 100; document.documentElement.style.setProperty('--safe-x', Math.round(1920 * m) + 'px'); document.documentElement.style.setProperty('--safe-y', Math.round(1080 * m) + 'px'); try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} }
   function change(id) { if (id === 'lang') settings.lang = settings.lang === 'vi' ? 'en' : 'vi'; if (id === 'margin') settings.margin = settings.margin >= 7 ? 0 : settings.margin + (settings.margin === 0 ? 3 : 2); if (id === 'shift') settings.shift = !settings.shift; if (id === 'theme') settings.theme = settings.theme === 'glass' ? 'min' : 'glass'; applySettings(); if (id === 'lang') { const keep = railIdx; build(); railIdx = keep; go('settings', true); } shiftTimer(); }
