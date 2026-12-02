@@ -55,3 +55,5 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:
 .demo{position:absolute;right:0;top:0;font-size:18px;letter-spacing:.12em;color:var(--faint);text-align:right}
 
 .terr{margin-top:28px;font-size:24px;color:var(--accent);min-height:32px;width:900px}.keys .key.w2{width:128px}.qbox.long{font-size:30px;padding-top:34px}
+.mini{position:absolute;left:0;bottom:0;width:calc(var(--rail-w) - 30px);font-size:22px;color:var(--dim);line-height:1.35;overflow:hidden;word-wrap:break-word}
+.brand{display:flex;align-items:center}.brand .logo{width:44px;height:44px;margin-right:14px;border-radius:10px}

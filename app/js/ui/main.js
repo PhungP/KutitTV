@@ -75,8 +75,8 @@
 
   function build() {
     root.innerHTML = ''; const fr = h('div', { class: 'frame' }); rail = h('div', { class: 'rail' }); stageHost = h('div', {}); fr.appendChild(rail); fr.appendChild(stageHost); root.appendChild(fr);
-    rail.appendChild(h('div', { class: 'brand' }, 'Kutit', h('b', { text: 'TV' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
-    mini = h('div', { style: 'position:absolute;left:0;bottom:0;width:calc(var(--rail-w) - 30px);font-size:22px;color:var(--dim);line-height:1.35' }); rail.appendChild(mini);
+    rail.appendChild(h('div', { class: 'brand' }, h('img', { class: 'logo', src: 'icon.png' }), 'Kutit', h('b', { text: 'TV' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
+    mini = h('div', { class: 'mini' }); rail.appendChild(mini);
     root.appendChild(h('div', { class: 'demo', style: 'position:absolute;right:calc(var(--safe-x));top:18px;font-size:16px;letter-spacing:.12em;color:#4a4843' , text: real ? status() : t('demo') }));
     paintRail(); paintMini();
   }

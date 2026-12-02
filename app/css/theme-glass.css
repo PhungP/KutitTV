@@ -17,3 +17,5 @@ html[data-theme=glass] .cell.f .art,html[data-theme=glass] .tile.f .art{outline:
 html[data-theme=glass] .cell.f .t,html[data-theme=glass] .cell.f .s,html[data-theme=glass] .tile.f .t{background:var(--focus-bg);color:#fff;border-radius:14px}
 html[data-theme=glass] .track{border-radius:8px;background:rgba(255,255,255,.16)}html[data-theme=glass] .track i{border-radius:8px}
 html[data-theme=glass] .qbox{border-bottom-color:rgba(255,255,255,.5)}
+html[data-theme=glass] .mini{left:48px;bottom:36px;width:calc(var(--rail-w) - 96px);max-height:150px}
+html[data-theme=glass] .brand .logo{border-radius:14px;box-shadow:0 0 0 1px var(--line)}
