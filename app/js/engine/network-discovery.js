@@ -12,6 +12,16 @@
       try { const b = new Bridge(); b.onservicecallback = m => { let o; try { o = JSON.parse(m); } catch (e) { o = { returnValue: false, error: 'bad reply' }; } fin(o); }; b.call(SVC + method, JSON.stringify(params || {})); }
       catch (e) { fin({ returnValue: false, error: String(e && e.message || e) }); } setTimeout(() => fin({ returnValue: false, error: 'timeout' }), ms || 12000); });
   }
+  // Luna subscription (stays open; the service stays alive while it does). onMsg gets every reply. -> { cancel() }
+  function lunaSub(Bridge) { return (method, params, onMsg) => { const b = new Bridge(); b.onservicecallback = m => { let o; try { o = JSON.parse(m); } catch (e) { o = { returnValue: false, error: 'bad reply' }; } onMsg(o); }; b.call(SVC + method, JSON.stringify(Object.assign({ subscribe: true }, params || {}))); return { cancel() { try { b.cancel(); } catch (e) { /* ignore */ } } }; }; }
+  // Google Cast speakers (mDNS, in the service) -> same device shape as find()
+  async function findCast(luna, o) { o = o || {}; const r = await luna('castDiscover', { waitMs: o.waitMs || 3500 }, (o.waitMs || 3500) + 6000); if (!r || !r.returnValue) return [];
+    return (r.devices || []).map(d => ({ udn: 'cast:' + d.id, name: d.name, kind: 'renderer', cast: true, location: '', ip: d.ip, port: d.port, model: d.model, manufacturer: 'Google Cast' })); }
+  // io for CastRendererPlayer: the CASTV2 session lives in the service, held by the subscription
+  function castIo(luna, sub, d) { let s = null; return {
+    open: onEvent => new Promise((res, rej) => { let first = true; s = sub('castOpen', { ip: d.ip, port: d.port }, o => { if (first) { first = false; if (o.returnValue && o.event === 'connected') res(); else rej(new Error(o.error || 'cast connect failed')); return; } onEvent(o); }); setTimeout(() => { if (first) { first = false; rej(new Error('cast connect timeout')); } }, 12000); }),
+    cmd: (action, params) => luna('castCmd', Object.assign({ ip: d.ip, action }, params || {}), 30000),
+    close() { try { luna('castCmd', { ip: d.ip, action: 'close' }, 3000); } catch (e) { /* ignore */ } if (s) { s.cancel(); s = null; } } }; }
   const ipOf = loc => { const m = /^https?:\/\/([^:/]+)/i.exec(loc || ''); return m ? m[1] : ''; };
   async function find(luna, http, o) {
     o = o || {}; const r = await luna('discover', { waitMs: o.waitMs || 3500 }, (o.waitMs || 3500) + 6000);
@@ -31,5 +41,5 @@
     return async (url, headers) => { const m = /bytes=(\d+)-(\d+)/.exec((headers && headers.Range) || ''); const start = m ? +m[1] : 0, len = m ? +m[2] - start + 1 : 65536;
       const r = await luna('range', { url, start, len }, 15000); if (!r || !r.returnValue) throw new Error((r && r.error) || 'range failed'); return { status: r.status, total: r.total || 0, bytes: b64ToBytes(r.b64 || '', atobFn) }; };
   }
-  return { lunaBridge, find, rangeHttp, b64ToBytes, ipOf };
+  return { lunaBridge, lunaSub, findCast, castIo, find, rangeHttp, b64ToBytes, ipOf };
 });

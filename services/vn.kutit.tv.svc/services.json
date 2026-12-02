@@ -2,6 +2,30 @@
   "id": "vn.kutit.tv.svc",
   "description": "KutitTV network helper",
   "services": [
-    { "name": "vn.kutit.tv.svc", "commands": [ { "name": "discover", "public": true }, { "name": "range", "public": true } ] }
+    {
+      "name": "vn.kutit.tv.svc",
+      "commands": [
+        {
+          "name": "discover",
+          "public": true
+        },
+        {
+          "name": "range",
+          "public": true
+        },
+        {
+          "name": "castDiscover",
+          "public": true
+        },
+        {
+          "name": "castOpen",
+          "public": true
+        },
+        {
+          "name": "castCmd",
+          "public": true
+        }
+      ]
+    }
   ]
 }

@@ -19,7 +19,7 @@
   let rcClient = null, volume = null;   // volume of the selected network renderer (null = unknown / TV)
   const refreshVolume = async () => { volume = null; if (!rcClient || !rcClient.hasRenderingControl) return; try { const r = await rcClient.getVolume(); volume = r && r.ok ? r.volume : null; } catch (e) { volume = null; } if (curId === 'now') go('now', true); };
   const net = {
-    find: () => KT.discovery.find(luna, xhr), output: () => outputName,
+    find: async () => { const [u, c] = await Promise.all([KT.discovery.find(luna, xhr), KT.discovery.findCast(luna).catch(() => [])]); if (!u.ok && !c.length) return u; return { ok: true, devices: (u.devices || []).concat(c) }; }, output: () => outputName,
     volume: () => volume, canVolume: () => !!(rcClient && rcClient.hasRenderingControl && volume !== null),
     async setVolume(delta) { if (!rcClient || volume === null) return; const v = Math.max(0, Math.min(100, volume + delta)); try { const r = await rcClient.setVolume(v); if (r && r.ok) volume = v; } catch (e) { /* keep old value */ } if (curId === 'now') go('now', true); },
     // manual entry: verify it really is a MediaServer before saving
@@ -29,6 +29,8 @@
       if (!router) return; const was = player.state.playing || player.state.status === 'loading' || player.state.status === 'buffering';
       if (outputKey !== 'tv') router.unregister(outputKey);
       if (it.tv) { const at = router.use('tv'); outputKey = 'tv'; outputName = 'TV'; rcClient = null; volume = null; player.reload(at, was); }
+      else if (it.d.cast) { outputKey = 'r:' + it.d.udn; const cp = KT.CastRendererPlayer(KT.discovery.castIo(luna, KT.discovery.lunaSub(window.PalmServiceBridge), it.d), { onVolume: v => { volume = v; if (curId === 'now') go('now', true); } });
+        rcClient = { hasRenderingControl: true, getVolume: async () => ({ ok: false }), setVolume: async v => { await cp.setVolume(v / 100); return { ok: true }; } }; volume = null; router.register(outputKey, it.d.name, cp); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
       else { outputKey = 'r:' + it.d.udn; rcClient = window.G2P.avtransport.client(it.d.desc, xhr); router.register(outputKey, it.d.name, KT.UpnpRendererPlayer(rcClient)); refreshVolume(); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
       pop(); go('settings', true);
     },

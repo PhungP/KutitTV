@@ -1,1 +1,1 @@
-{ "name": "vn.kutit.tv.svc", "version": "0.4.0", "description": "KutitTV network helper: SSDP discovery + LAN-only HTTP Range reader", "main": "svc.js" }
+{ "name": "vn.kutit.tv.svc", "version": "0.5.0", "description": "KutitTV network helper: SSDP/mDNS discovery, Google Cast sender, LAN-only HTTP Range reader", "main": "svc.js" }

@@ -125,7 +125,7 @@
   // ---- Device picker (music server / output renderer), found by SSDP through the JS service
   S.devices = (ctx, kind) => { const hint = k => [{ label: t(k), right: '', none: true }];
     const sc = rowsScreen(ctx, { title: t(kind === 'server' ? 'server' : 'output'), items: hint('searching'), open: it => { if (!it.none) ctx.net.choose(kind, it); } });
-    ctx.net.find().then(r => { if (sc.dead) return; const dv = r.devices.filter(d => d.kind === kind).map(d => ({ label: d.name, right: d.ip, d }));
+    ctx.net.find().then(r => { if (sc.dead) return; const dv = r.devices.filter(d => d.kind === kind).map(d => ({ label: d.name, right: (d.cast ? 'Cast  ·  ' : '') + d.ip, d }));
       const items = (kind === 'renderer' ? [{ label: t('thisTv'), right: ctx.net.output() === 'TV' ? '●' : '', tv: true }] : []).concat(dv); sc.col.set(items.length ? items : hint(r.ok ? 'noDevice' : 'svcFail'), true); });
     const dz = sc.leave; sc.dispose = () => { sc.dead = true; }; return sc; };
 

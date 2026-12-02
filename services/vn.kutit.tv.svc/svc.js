@@ -4,7 +4,7 @@
 // One-shot calls: the service is started on demand and may die ~5 s after the last call (measured); nothing here relies on staying alive.
 var Service = require('webos-service');
 var dgram = require('dgram'), http = require('http'), url = require('url');
-var ssdp = require('./ssdp.js');
+var ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
 var service = new Service('vn.kutit.tv.svc');
 
 var TARGETS = ['urn:schemas-upnp-org:device:MediaServer:1', 'urn:schemas-upnp-org:device:MediaRenderer:1'];
@@ -40,5 +40,39 @@ function range(p, cb) {
   req.setTimeout(8000, function () { req.abort(); fin({ ok: false, error: 'timeout' }); });
 }
 
+// ---- Google Cast: mDNS discovery + one CASTV2 session per speaker, kept alive by the app's open subscription (castOpen)
+function castDiscover(waitMs, cb) {
+  var sets = [], done = false, sock;
+  function finish() { if (done) return; done = true; try { sock.close(); } catch (e) {} cb({ ok: true, devices: mdns.collect(sets).devices }); }
+  try { sock = dgram.createSocket('udp4'); } catch (e) { return cb({ ok: false, error: String(e) }); }
+  sock.on('error', function (e) { if (!done) { done = true; try { sock.close(); } catch (x) {} cb({ ok: false, error: String(e) }); } });
+  sock.on('message', function (msg) { sets.push(mdns.parse(msg)); });
+  sock.bind(0, function () {
+    var q = mdns.buildQuery(mdns.SERVICE, 12), send = function (b) { sock.send(b, 0, b.length, mdns.PORT, mdns.MCAST, function () {}); };
+    [0, 700, 1500].forEach(function (d) { setTimeout(function () { send(q); }, d); });
+    setTimeout(function () { var miss = mdns.collect(sets).missing; miss.forEach(function (h) { send(mdns.buildQuery(h, 1)); }); }, 2000);   // SRV seen but no A record yet
+    setTimeout(finish, Math.max(2500, Math.min(waitMs || 3500, 8000)));
+  });
+}
+var casts = {};   // ip -> { client, subs }
+function castOpen(message) {
+  var p = message.payload || {}, ip = String(p.ip || ''), port = p.port | 0 || 8009;
+  if (!isLan(ip)) return message.respond({ returnValue: false, error: 'only a LAN address is allowed' });
+  if (casts[ip]) { try { casts[ip].client.close(); } catch (e) {} delete casts[ip]; }
+  var client = castv2.CastClient({ connect: function (cb) { return tls.connect({ host: ip, port: port, rejectUnauthorized: false }, cb); } });   // Cast devices use self-issued certificates
+  casts[ip] = { client: client, msg: message };
+  client.on(function (e) { e.returnValue = true; try { message.respond(e); } catch (x) {} if (e.event === 'closed' && casts[ip] && casts[ip].client === client) delete casts[ip]; });
+  client.connect().then(function () { message.respond({ returnValue: true, event: 'connected' }); }, function (e) { delete casts[ip]; message.respond({ returnValue: false, error: String(e && e.message || e) }); });
+}
+function castCmd(message) {
+  var p = message.payload || {}, s = casts[String(p.ip || '')], reply = function (o) { try { message.respond(o); } catch (e) {} };
+  if (!s) return reply({ returnValue: false, error: 'no session' }); var c = s.client, a = p.action, r;
+  try { if (a === 'load') r = c.load(p.media || {}, p.startAt || 0, p.autoplay !== false); else if (a === 'play') r = c.play(); else if (a === 'pause') r = c.pause(); else if (a === 'seek') r = c.seek(+p.sec || 0); else if (a === 'stop') r = c.stop(); else if (a === 'volume') r = c.setVolume(+p.level); else if (a === 'close') { c.close(); delete casts[p.ip]; r = Promise.resolve(); } else return reply({ returnValue: false, error: 'bad action' }); }
+  catch (e) { return reply({ returnValue: false, error: String(e && e.message || e) }); }
+  r.then(function () { reply({ returnValue: true }); }, function (e) { reply({ returnValue: false, error: String(e && e.message || e) }); });
+}
+service.register('castDiscover', function (message) { castDiscover((message.payload || {}).waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }); });
+service.register('castOpen', castOpen, function (message) { var ip = String((message.payload || {}).ip || ''); if (casts[ip] && casts[ip].msg === message) { try { casts[ip].client.close(); } catch (e) {} delete casts[ip]; } });
+service.register('castCmd', castCmd);
 service.register('discover', function (message) { var p = message.payload || {}; discover(p.waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }); });
 service.register('range', function (message) { range(message.payload || {}, function (o) { o.returnValue = !!o.ok; try { message.respond(o); } catch (e) {} }); });

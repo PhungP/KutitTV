@@ -29,6 +29,7 @@
   "js/engine/network-source.js",
   "js/engine/network-discovery.js",
   "js/engine/upnp-renderer-player.js",
+  "js/engine/cast-renderer-player.js",
   "js/engine/output-router.js",
   "js/core/fixtures.js",
   "js/core/player-stub.js",
