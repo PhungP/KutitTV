@@ -4,5 +4,6 @@ This source code is published for viewing only. No permission is granted to copy
 modify, distribute, sublicense or use it, in whole or in part, without the prior
 written permission of the copyright holder.
 
-Third-party code: app/js/vendor/* is taken from the author's own project
-Kutit (https://github.com/PhungP/Kutit).
+app/js/vendor/* is copied unmodified from the author's own project Kutit
+(https://github.com/PhungP/Kutit), also Copyright (c) 2026 Phan Kim Phụng, and is
+covered by this license. It is not third-party code.
