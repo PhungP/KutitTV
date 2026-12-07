@@ -4,7 +4,7 @@
 // One-shot calls: the service is started on demand and may die ~5 s after the last call (measured); nothing here relies on staying alive.
 var Service = require('webos-service');
 var dgram = require('dgram'), http = require('http'), url = require('url');
-var setup = require('./setup.js'), ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
+var setup = require('./setup.js'), gpair = require('./google-pair.js'), ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
 var service = new Service('vn.kutit.tv.svc');
 
 // Some renderers (JBL L75ms, measured) answer only the version-2 / service-type searches, so MediaRenderer:1 alone misses them
@@ -76,10 +76,19 @@ function castCmd(message) {
 service.register('castDiscover', function (message) { castDiscover((message.payload || {}).waitMs, function (o) { o.returnValue = o.ok; try { message.respond(o); } catch (e) {} }); });
 service.register('castOpen', castOpen, function (message) { var ip = String((message.payload || {}).ip || ''); if (casts[ip] && casts[ip].msg === message) { try { casts[ip].client.close(); } catch (e) {} delete casts[ip]; } });
 service.register('castCmd', castCmd);
+var gpairs = [];   // Google pairing pages held open by the app's subscription (googleOpen)
+service.register('googleOpen', function (message) { var p = message.payload || {};
+  gpairs.forEach(function (x) { try { x.h.close(); } catch (e) {} }); gpairs = [];
+  if (!p.clientId || !p.clientSecret) return message.respond({ returnValue: false, error: 'missing client id/secret' });
+  gpair.open({ clientId: String(p.clientId), clientSecret: String(p.clientSecret), onTokens: function (t) { try { message.respond({ returnValue: true, event: 'tokens', tokens: t }); } catch (e) {} } }).then(function (h) {
+    gpairs.push({ h: h, msg: message }); message.respond({ returnValue: true, event: 'ready', url: h.url, ip: h.ip, port: h.port });
+  }, function (e) { message.respond({ returnValue: false, error: String(e && e.message || e) }); });
+}, function (message) { gpairs = gpairs.filter(function (x) { if (x.msg === message) { try { x.h.close(); } catch (e) {} return false; } return true; }); });
 var setups = [];   // phone setup pages held open by the app's subscription (setupOpen)
 service.register('setupOpen', function (message) {
   setups.forEach(function (x) { try { x.h.close(); } catch (e) {} }); setups = [];
-  setup.open({ onSave: function (cfg) { try { message.respond({ returnValue: true, event: 'saved', cfg: cfg }); } catch (e) {} } }).then(function (h) {
+  var kind = (message.payload && message.payload.kind) === 'google' ? 'google' : 'onedrive';
+  setup.open({ kind: kind, onSave: function (cfg) { try { message.respond({ returnValue: true, event: 'saved', kind: kind, cfg: cfg }); } catch (e) {} } }).then(function (h) {
     setups.push({ h: h, msg: message }); message.respond({ returnValue: true, event: 'ready', url: h.url, ip: h.ip, port: h.port });
   }, function (e) { message.respond({ returnValue: false, error: String(e && e.message || e) }); });
 }, function (message) { setups = setups.filter(function (x) { if (x.msg === message) { try { x.h.close(); } catch (e) {} return false; } return true; }); });

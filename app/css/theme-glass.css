@@ -19,3 +19,6 @@ html[data-theme=glass] .track{border-radius:8px;background:rgba(255,255,255,.16)
 html[data-theme=glass] .qbox{border-bottom-color:rgba(255,255,255,.5)}
 html[data-theme=glass] .mini{left:48px;bottom:36px;width:calc(var(--rail-w) - 96px);max-height:150px}
 html[data-theme=glass] .brand .logo{border-radius:14px;box-shadow:0 0 0 1px var(--line)}
+html[data-theme=glass] .rail::after{display:none}
+html[data-theme=glass] .hcov{border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 var(--glass-hi)}
+html[data-theme=glass] .home .hcov,html[data-theme=glass] .np .cover{border-radius:32px}

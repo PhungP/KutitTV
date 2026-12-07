@@ -15,11 +15,11 @@
   } else { lib = KT.fixtures.build(7); player = KT.StubPlayer(); lib.tracks.forEach(x => { x.fav = x.fav; }); }
   // ---- network: discovery through the JS service, server/output selection
   const luna = window.PalmServiceBridge ? KT.discovery.lunaBridge(window.PalmServiceBridge) : async () => ({ returnValue: false, error: 'no PalmServiceBridge' }), xhr = KT.NetworkSource.xhrHttp(XMLHttpRequest);
-  let outputName = 'TV', outputKey = 'tv';
+  let outputName = 'TV', outputKey = 'tv', outputKind = 'tv';
   let rcClient = null, volume = null;   // volume of the selected network renderer (null = unknown / TV)
   const refreshVolume = async () => { volume = null; if (!rcClient || !rcClient.hasRenderingControl) return; try { const r = await rcClient.getVolume(); volume = r && r.ok ? r.volume : null; } catch (e) { volume = null; } if (curId === 'now') go('now', true); };
   const net = {
-    find: async () => { const [u, c] = await Promise.all([KT.discovery.find(luna, xhr), KT.discovery.findCast(luna).catch(() => [])]); if (!u.ok && !c.length) return u; return { ok: true, devices: (u.devices || []).concat(c) }; }, output: () => outputName,
+    find: async () => { const [u, c] = await Promise.all([KT.discovery.find(luna, xhr), KT.discovery.findCast(luna).catch(() => [])]); if (!u.ok && !c.length) return u; return { ok: true, devices: (u.devices || []).concat(c) }; }, output: () => outputName, kind: () => outputKind,
     volume: () => volume, canVolume: () => !!(rcClient && rcClient.hasRenderingControl && volume !== null),
     async setVolume(delta) { if (!rcClient || volume === null) return; const v = Math.max(0, Math.min(100, volume + delta)); try { const r = await rcClient.setVolume(v); if (r && r.ok) volume = v; } catch (e) { /* keep old value */ } if (curId === 'now') go('now', true); },
     // manual entry: verify it really is a MediaServer before saving
@@ -28,10 +28,10 @@
       if (kind === 'server') { settings.server = it.d.location; applySettings(); KT.storage.auto().big.remove('library').then(() => location.reload(), () => location.reload()); return; }
       if (!router) return; const was = player.state.playing || player.state.status === 'loading' || player.state.status === 'buffering';
       if (outputKey !== 'tv') router.unregister(outputKey);
-      if (it.tv) { const at = router.use('tv'); outputKey = 'tv'; outputName = 'TV'; rcClient = null; volume = null; player.reload(at, was); }
-      else if (it.d.cast) { outputKey = 'r:' + it.d.udn; const cp = KT.CastRendererPlayer(KT.discovery.castIo(luna, KT.discovery.lunaSub(window.PalmServiceBridge), it.d), { onVolume: v => { volume = v; if (curId === 'now') go('now', true); } });
+      if (it.tv) { const at = router.use('tv'); outputKey = 'tv'; outputKind = 'tv'; outputName = 'TV'; rcClient = null; volume = null; player.reload(at, was); }
+      else if (it.d.cast) { outputKey = 'r:' + it.d.udn; outputKind = 'cast'; const cp = KT.CastRendererPlayer(KT.discovery.castIo(luna, KT.discovery.lunaSub(window.PalmServiceBridge), it.d), { onVolume: v => { volume = v; if (curId === 'now') go('now', true); } });
         rcClient = { hasRenderingControl: true, getVolume: async () => ({ ok: false }), setVolume: async v => { await cp.setVolume(v / 100); return { ok: true }; } }; volume = null; router.register(outputKey, it.d.name, cp); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
-      else { outputKey = 'r:' + it.d.udn; rcClient = window.G2P.avtransport.client(it.d.desc, xhr); router.register(outputKey, it.d.name, KT.UpnpRendererPlayer(rcClient)); refreshVolume(); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
+      else { outputKey = 'r:' + it.d.udn; outputKind = 'upnp'; rcClient = window.G2P.avtransport.client(it.d.desc, xhr); router.register(outputKey, it.d.name, KT.UpnpRendererPlayer(rcClient)); refreshVolume(); const at = router.use(outputKey); outputName = it.d.name; player.reload(at, was); }
       pop(); go('settings', true);
     },
   };
@@ -47,15 +47,19 @@
     ota.s = 'checking'; done(); run(async () => { const r = await OT.check(); ota.info = r; ota.s = r.available ? 'avail' : 'latest'; });
   }
   const cloudFetch = window.fetch ? window.fetch.bind(window) : null, CFGKEY = 'kutittv.cloudcfg';
-  const loadCfg = () => { let u = {}; try { u = JSON.parse(window.localStorage.getItem(CFGKEY) || '{}') || {}; } catch (e) { u = {}; } const base = Object.assign({ onedriveClientId: '', gdriveApiKey: '', gdriveRoots: [] }, window.KT_CLOUD_CFG || {});
-    return { onedriveClientId: u.onedriveClientId || base.onedriveClientId, gdriveApiKey: u.gdriveApiKey || base.gdriveApiKey, gdriveRoots: (u.gdriveRoots && u.gdriveRoots.length) ? u.gdriveRoots : base.gdriveRoots }; };
-  const buildCloud = () => { const CFG = loadCfg(); return { od: KT.Cloud.OneDrive({ clientId: CFG.onedriveClientId, fetch: cloudFetch, store: window.localStorage }), gd: KT.Cloud.GDrive({ apiKey: CFG.gdriveApiKey, roots: CFG.gdriveRoots.map(r => ({ id: KT.Cloud.driveFolderId(r.id || r.link || r) || '', name: r.name || '' })).filter(r => r.id), fetch: cloudFetch }) }; };
+  const loadCfg = () => { let u = {}; try { u = JSON.parse(window.localStorage.getItem(CFGKEY) || '{}') || {}; } catch (e) { u = {}; } const base = Object.assign({ onedriveClientId: '', googleClientId: '', googleClientSecret: '', gdriveApiKey: '', gdriveRoots: [] }, window.KT_CLOUD_CFG || {});
+    return { onedriveClientId: u.onedriveClientId || base.onedriveClientId, googleClientId: u.googleClientId || base.googleClientId, googleClientSecret: u.googleClientSecret || base.googleClientSecret, gdriveApiKey: u.gdriveApiKey || base.gdriveApiKey, gdriveRoots: (u.gdriveRoots && u.gdriveRoots.length) ? u.gdriveRoots : base.gdriveRoots }; };
+  // cover picture inside an audio file, read through byte ranges (tags.js decides where it is)
+  const embeddedArt = async (read, total, name) => { try { const tg = await window.G2P.tags.readTags(read, total, name), p = tg && tg.picture; if (!p || !p.length || p.length > 4194304) return ''; const b = await read(p.start, p.length); return URL.createObjectURL(new Blob([b], { type: p.mime || 'image/jpeg' })); } catch (e) { return ''; } };
+  const buildCloud = () => { const CFG = loadCfg(), gRoots = CFG.gdriveRoots.map(r => ({ id: KT.Cloud.driveFolderId(r.id || r.link || r) || '', name: r.name || '' })).filter(r => r.id); return { info: { gOauth: !!(CFG.googleClientId && CFG.googleClientSecret), odId: !!CFG.onedriveClientId, gKey: !!CFG.gdriveApiKey, gLinks: CFG.gdriveRoots.length, gValid: gRoots.length }, od: KT.Cloud.OneDrive({ clientId: CFG.onedriveClientId, embedded: embeddedArt, fetch: cloudFetch, store: window.localStorage }), gd: KT.Cloud.GDrive({ embedded: embeddedArt, apiKey: CFG.gdriveApiKey, roots: gRoots, fetch: cloudFetch, clientId: CFG.googleClientId, clientSecret: CFG.googleClientSecret, store: window.localStorage }) }; };
   const cloudSvc = KT.Cloud ? buildCloud() : null;
-  const cloudApply = cfg => { if (!cloudSvc) return; try { window.localStorage.setItem(CFGKEY, JSON.stringify({ onedriveClientId: cfg.onedriveClientId || '', gdriveApiKey: cfg.gdriveApiKey || '', gdriveRoots: cfg.gdriveRoots || [] })); } catch (e) { /* ignore */ } Object.assign(cloudSvc, buildCloud()); };
-  const setupOpen = onMsg => window.PalmServiceBridge ? KT.discovery.lunaSub(window.PalmServiceBridge)('setupOpen', {}, onMsg) : null;
+  // kind = the form that was submitted: it only replaces its own source's settings, so saving one never wipes the other
+  const cloudApply = (cfg, kind) => { if (!cloudSvc) return; try { const c = loadCfg(), g = kind !== 'onedrive', o = kind !== 'google'; window.localStorage.setItem(CFGKEY, JSON.stringify({ onedriveClientId: o ? cfg.onedriveClientId || '' : c.onedriveClientId, googleClientId: g ? cfg.googleClientId || '' : c.googleClientId, googleClientSecret: g ? cfg.googleClientSecret || '' : c.googleClientSecret, gdriveApiKey: g ? cfg.gdriveApiKey || c.gdriveApiKey || '' : c.gdriveApiKey, gdriveRoots: g ? cfg.gdriveRoots || c.gdriveRoots || [] : c.gdriveRoots })); } catch (e) { /* ignore */ } Object.assign(cloudSvc, buildCloud()); };
+  const googleOpen = onMsg => { const C = loadCfg(); return window.PalmServiceBridge && C.googleClientId && C.googleClientSecret ? KT.discovery.lunaSub(window.PalmServiceBridge)('googleOpen', { clientId: C.googleClientId, clientSecret: C.googleClientSecret }, onMsg) : null; };
+  const setupOpen = (onMsg, kind) => window.PalmServiceBridge ? KT.discovery.lunaSub(window.PalmServiceBridge)('setupOpen', { kind: kind === 'google' ? 'google' : 'onedrive' }, onMsg) : null;
   const NAV = ['home', 'now', 'browse', 'search', 'playlists', 'cloud', 'settings'];
   let railIdx = 0, curId = 'home', zone = 'rail', stack = [], rail, stageHost, mini, railEls = [];
-  const ctx = { lib, player, settings, cloud: cloudSvc, cloudApply, setupOpen, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
+  const ctx = { lib, player, settings, get art() { return artSvc; }, cloud: cloudSvc, cloudApply, setupOpen, googleOpen, ota: { text: otaText, act: otaAct, has: !!OT }, get searchIndex() { return searchIndexOf(); }, real, artwork, status, net, pm: PM, scanning: () => scan.state === 'scanning', cancelScan: () => { scan.cancel = true; }, go, push, pop, change, rescan,
     onFav(tk) { if (PM) { if (PM.isFav(tk.id) !== !!tk.fav) PM.toggleFav(tk.id); } } };
   function paintStatus() { const d = document.querySelector('.demo'); if (d) d.textContent = real ? status() : t('demo'); }
   async function rescan() {
@@ -86,7 +90,7 @@
     root.innerHTML = ''; const fr = h('div', { class: 'frame' }); rail = h('div', { class: 'rail' }); stageHost = h('div', {}); fr.appendChild(rail); fr.appendChild(stageHost); root.appendChild(fr);
     rail.appendChild(h('div', { class: 'brand' }, h('img', { class: 'logo', src: 'img/icon-k.png' }), 'Kutit', h('b', { text: 'TV' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
     mini = h('div', { class: 'mini' }); rail.appendChild(mini);
-    root.appendChild(h('div', { class: 'demo', style: 'position:absolute;right:calc(var(--safe-x));top:18px;font-size:16px;letter-spacing:.12em;color:#4a4843' , text: real ? status() : t('demo') }));
+    root.appendChild(h('div', { class: 'demo', text: real ? status() : t('demo') }));
     paintRail(); paintMini();
   }
   function paintRail() { railEls.forEach((el, i) => { el.classList.toggle('cur', NAV[i] === curId && !(zone === 'rail' && railIdx === i)); el.classList.toggle('f', zone === 'rail' && railIdx === i); }); }
@@ -126,20 +130,20 @@
   function soundName() { return sound.raw ? (SOUND[sound.raw] ? t(SOUND[sound.raw]) : sound.raw) : ''; }
   (function watchSound() { if (!window.PalmServiceBridge) return; try { const b = new PalmServiceBridge(); b.onservicecallback = m => { let j = {}; try { j = JSON.parse(m); } catch (e) {} if (j.returnValue && j.soundOutput && j.soundOutput !== sound.raw) { sound.raw = j.soundOutput; if (curId === 'now' || curId === 'settings') go(curId, true); } }; b.call('luna://com.webos.service.audio/getSoundOutput', JSON.stringify({ subscribe: true })); } catch (e) {} })();
   net.sound = soundName;
-  // ---- cover art from free public sources (opt-in: sends only "artist + album" text to iTunes Search / MusicBrainz)
+  // ---- cover art from free public sources (opt-in). Nothing is downloaded or applied on its own: the user reviews each album's candidate
+  // (source + pixel size shown) in the settings > cover art review screen; only "artist + album" text is sent to iTunes Search / MusicBrainz.
   const AK = 'kutittv.artnet.v2'; let artCache = {}; try { artCache = JSON.parse(localStorage.getItem(AK) || '{}'); } catch (e) {}
   const artStore = { get: k => artCache[k], set: (k, v) => { artCache[k] = v; try { localStorage.setItem(AK, JSON.stringify(artCache)); } catch (e) {} } };
-  let artJob = false;
-  async function onlineArt() {
-    if (!real || !KT.ArtOnline || artJob) return; artJob = true; const AO = KT.ArtOnline({ store: artStore, fetchJson: u => fetch(u).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }) });
-    const who = al => /không rõ/i.test(al.artist) ? '' : al.artist; const apply = (al, u) => { al.art = u; al.tracks.forEach(id => { const tk = lib.byId[id]; if (tk && !tk.art) tk.art = u; }); };
-    try { const list = lib.albums.filter(a => !a.art); let n = 0;
-      for (const al of list) { if (!settings.artNet) break; const u = AO.cached(who(al), al.title); if (u) { apply(al, u); n++; } }   // cached hits first, no network
-      if (n && (curId === 'home' || curId === 'browse')) go(curId, true);
-      for (const al of list) { if (!settings.artNet) break; if (al.art || AO.cached(who(al), al.title) !== undefined) continue; const u = await AO.find(who(al), al.title); if (u) { apply(al, u); if (curId === 'home' || curId === 'browse') { /* repaint lazily on next navigation */ } } }
-    } catch (e) {} artJob = false;
-  }
-  if (settings.artNet) setTimeout(onlineArt, 4000);
+  let AO = null; const aoGet = () => AO || (AO = KT.ArtOnline({ store: artStore, fetchJson: u => fetch(u).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }) }));
+  const who = al => /không rõ/i.test(al.artist) ? '' : al.artist;
+  const applyArt = (al, u) => { al.art = u; al.tracks.forEach(id => { const tk = lib.byId[id]; if (tk && !tk.art) tk.art = u; }); };
+  function onlineArt() {   // only re-applies covers the user already approved (cache), no network
+    if (!real || !KT.ArtOnline) return; const ao = aoGet(); lib.albums.forEach(al => { if (al.art) return; const u = ao.cached(who(al), al.title); if (u) applyArt(al, u); }); if (curId === 'home' || curId === 'browse') go(curId, true); }
+  const artSvc = { on: () => !!settings.artNet && !!real && !!KT.ArtOnline, pending: () => { const ao = aoGet(); return lib.albums.filter(al => !al.art && ao.cached(who(al), al.title) === undefined); },
+    candidates: al => { const tks = al.tracks.map(id => lib.byId[id]).filter(Boolean), folders = [], seg = tk => { const sg = String(tk.path || '').split('/').filter(Boolean); if (sg.length && sg[sg.length - 1].charAt(0) === '#') sg.pop(); return sg.length ? sg[sg.length - 1] : ''; };
+      tks.slice(0, 6).forEach(tk => { const f = seg(tk); if (f && folders.indexOf(f) < 0) folders.push(f); });
+      return aoGet().candidates({ artist: who(al), album: al.title, albumNames: [al.title].concat(folders.slice(0, 2)), titles: tks.map(tk => tk.title).filter(Boolean).slice(0, 3) }); }, accept: (al, u) => { aoGet().decide(who(al), al.title, u); applyArt(al, u); }, skip: al => aoGet().decide(who(al), al.title, '') };
+  if (settings.artNet) setTimeout(onlineArt, 1500);
   // ---- keep the screen saver from stopping local playback (best effort: needs the Wake Lock API, which the TV may refuse)
   let wl = null; window.__wake = 'idle';
   async function wake(on) { try { if (!on) { if (wl) { await wl.release(); wl = null; } window.__wake = 'off'; return; } if (wl || !navigator.wakeLock || document.hidden) return; wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); window.__wake = 'on'; } catch (e) { wl = null; window.__wake = 'err ' + (e && e.name); } }

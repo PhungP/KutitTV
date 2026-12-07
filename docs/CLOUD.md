@@ -14,3 +14,10 @@ Link phát (`@microsoft.graph.downloadUrl`) hết hạn sau khoảng 1 giờ: m�
 
 ## Cài đặt từ điện thoại (QR) — 0.11.0
 Đám mây → "Cài đặt từ điện thoại" hiện mã QR. Điện thoại (cùng LAN) quét, mở biểu mẫu do JS service phục vụ (`setupOpen`: cổng ngẫu nhiên, mã một lần dùng, tự đóng sau khi gửi/10 phút/khi thoát màn hình), nhập OneDrive Client ID, Google API key, thư mục Drive (mỗi dòng `Tên | liên kết`). Giá trị lưu ở `localStorage` (`kutittv.cloudcfg`) và ưu tiên hơn `cloud-config*.js`. **Gửi qua HTTP thường trong LAN, không mã hóa.** Màn hình đăng nhập OneDrive cũng có QR của địa chỉ xác minh (mã vẫn phải gõ). Chưa thử với tài khoản thật.
+
+## 0.12.0 — thay đổi
+- **Google Drive đăng nhập OAuth (như GRAPE2Play):** nhập *Client ID + Client secret* của OAuth client loại **Desktop app** (Google Cloud Console → bật Drive API → Credentials). Đăng nhập trên điện thoại qua mã QR (PKCE, scope `drive.readonly`); trình duyệt kết thúc ở `127.0.0.1?code=…` (không mở được, là bình thường), dán lại đường dẫn đó vào trang điện thoại. Duyệt toàn bộ Drive, không cần liên kết thư mục. Nếu màn hình đồng ý OAuth đang ở chế độ Testing, thêm email của bạn vào *Test users*. Link phát mang `access_token` (hết hạn khoảng 1 giờ). Chế độ API key + thư mục chia sẻ cũ vẫn còn.
+- **Hai form QR riêng** (OneDrive / Google); lưu bên này không xoá cấu hình bên kia.
+- **OneDrive nhiều tài khoản**; chọn một *thư mục nhạc* làm gốc cho từng tài khoản.
+- **Màn nguồn nhạc** (NAS / Google Drive / OneDrive) có Lưới/Danh sách; thư mục đám mây có ảnh bìa (file ảnh trong thư mục, ảnh thu nhỏ của dịch vụ, hoặc ảnh nhúng trong file nhạc đầu tiên).
+- Chưa kiểm chứng: phát nhạc Drive quá 1 giờ, ảnh bìa nhúng với mọi định dạng.

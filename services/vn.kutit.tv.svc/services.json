@@ -28,6 +28,10 @@
         {
           "name": "setupOpen",
           "public": true
+        },
+        {
+          "name": "googleOpen",
+          "public": true
         }
       ]
     }

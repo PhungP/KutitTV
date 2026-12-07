@@ -1,11 +1,26 @@
-/* KutitTV design tokens. 1920x1080 canvas (LG web apps do not render a 4K UI); every size is in px and meets the LG checklist (text >= 20 px, targets >= 75 px). */
+/* KutitTV design tokens — Premium Editorial Minimal.
+   1920x1080 canvas (LG web apps do not render a 4K UI); sizes in px; text >= 20 px, interactive targets >= 75 px (LG checklist).
+   Every component reads these tokens: change them here, not in component rules. */
 :root {
-  --bg: #0a0a0b; --bg-raise: #141417; --fg: #f4f2ed; --dim: #a19d95; --faint: #67645e; --line: rgba(255,255,255,.14);
-  --accent: #f0b35a;                 /* the only colour: now-playing marker, progress, focus underline accents */
-  --focus-bg: #f4f2ed; --focus-fg: #0a0a0b;
-  --safe-x: 96px; --safe-y: 54px;    /* 5% overscan-safe margin, adjustable in Settings */
-  --rail-w: 330px; --gap: 48px;
+  /* colour: near-black, ivory text, one champagne accent */
+  --bg: #0b0b0c; --bg-raise: #141416;
+  --fg: #f2efe8; --dim: #aaa59b; --faint: #85817a;
+  --hair: rgba(242,239,232,.12); --line: var(--hair);
+  --accent: #d9b878;                       /* the only accent: current item, progress, format line */
+  --focus-bg: #f2efe8; --focus-fg: #0b0b0c; --focus-dim: #4a463e; --focus-accent: #7a5a1e;   /* focus = clear inversion */
+  --danger: #ff8a70;
+  /* geometry */
+  --safe-x: 96px; --safe-y: 54px;           /* 5% overscan-safe margin, adjustable in Settings */
+  --rail-w: 300px; --gap: 64px;
+  /* typography: LG Smart UI on the TV; Latin + Vietnamese diacritics covered by the fallbacks */
   --font: "LG Smart UI", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
-  --fs-body: 28px; --fs-small: 22px; --fs-h1: 96px; --fs-h2: 40px; --fs-hero: 112px;
-  --row-h: 88px; --btn-h: 80px;
+  --t-display: 88px; --t-title: 72px; --t-lg: 40px; --t-md: 32px; --t-body: 28px; --t-sm: 24px; --t-cap: 20px;
+  --w-light: 200; --w-reg: 400; --w-med: 500;
+  --track-caps: .16em;                      /* letter-spacing of small uppercase labels */
+  /* spacing scale */
+  --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px;
+  /* controls */
+  --row-h: 88px; --btn-h: 80px; --key-h: 80px;
+  /* legacy aliases (theme-glass.css and a few inline styles still read these) */
+  --fs-body: var(--t-body); --fs-small: 22px; --fs-h1: var(--t-title); --fs-h2: var(--t-lg); --fs-hero: var(--t-display);
 }
