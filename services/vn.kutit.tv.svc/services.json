@@ -32,6 +32,10 @@
         {
           "name": "googleOpen",
           "public": true
+        },
+        {
+          "name": "gdriveProxy",
+          "public": true
         }
       ]
     }

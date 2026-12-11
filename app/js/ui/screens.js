@@ -231,7 +231,7 @@
       else if (it.id === 'od-out') { od.signOut(it.acc.id); sc.col.set(items(), true); }
       else if (it.id === 'gd-login') ctx.push(S.googleLogin(ctx));
       else if (it.id === 'gd-root') ctx.push(S.cloudFolder(ctx, 'gd', 'root', 'Google Drive', ''));
-      else if (it.id === 'gd-out') { C.gd.signOut(); sc.col.set(items(), true); }
+      else if (it.id === 'gd-out') { C.gd.signOut(); if (ctx.gdProxy) ctx.gdProxy.reset(); sc.col.set(items(), true); }
       else if (it.id === 'gd') ctx.push(S.cloudFolder(ctx, 'gd', it.root.id, it.root.name || 'Google Drive', it.root.name || ''));
     } });
     sc.refresh = () => sc.col.set(items(), true); return sc; };
@@ -259,7 +259,7 @@
       side.appendChild(h('div', { class: 's2', text: '1. ' + t('gStep1') })); side.appendChild(h('div', { class: 's2', text: '2. ' + t('gStep2') })); side.appendChild(h('div', { class: 'urlline', text: d.url.replace(/^http:\/\//, '') })); side.appendChild(h('div', { class: 's2 dim', text: t('setupNote') })); box.appendChild(qr); box.appendChild(side); };
     say(t('cloudWait'));
     sub = ctx.googleOpen ? ctx.googleOpen(m => { if (dead) return; if (!m.returnValue) return say(t('cloudFail') + ' (' + String(m.error || '').slice(0, 50) + ')');
-      if (m.event === 'ready') show(m); else if (m.event === 'tokens') { end(); const gd = ctx.cloud.gd; gd.setTokens(m.tokens); say(t('setupDone'), 'Google Drive: ' + t('cloudWait'));
+      if (m.event === 'ready') show(m); else if (m.event === 'tokens') { end(); const gd = ctx.cloud.gd; gd.setTokens(m.tokens); if (ctx.gdProxy) ctx.gdProxy.reset(); say(t('setupDone'), 'Google Drive: ' + t('cloudWait'));
         gd.list('root', 'Google Drive', '').then(r => { say(t('setupDone'), 'Google Drive: ' + t('stOk') + ' — ' + r.folders.length + ' ' + t('folders').toLowerCase() + ', ' + r.files.length + ' ' + t('songs')); setTimeout(() => ctx.pop(), 2500); },
           e => { const x = String(e && e.message || e); say('Google Drive: ' + (/ 403$/.test(x) ? t('noAccess') + ' — ' + t('driveApiHint') : t('cloudFail') + ' (' + x.slice(0, 40) + ')')); setTimeout(() => ctx.pop(), 7000); }); } }) : null;
     if (!sub) say(t('cloudFail'));
@@ -277,8 +277,12 @@
     const myRoot = isOd ? src.root() : null; if (isOd && atTop && myRoot) { id = myRoot.id; path = myRoot.name; }   // a music folder was chosen for this account: stay inside it
     const f = frame(name, path || (isOd ? 'OneDrive' : 'Google Drive')), self = { el: f.el }, bar = h('div', { class: 'bar' }), host = h('div', { style: 'position:absolute;left:0;right:0;top:104px;bottom:0' });
     let col = null, zone = 'bar', mode = folderView, items = [], files = []; const grp = KT.Group(bar), subEl = () => f.el.querySelector('.sub');
-    const label = it => it.dir ? it.dir.name : it.tr.title, subl = it => it.dir ? '' : (it.tr.artist || ''), artUrl = it => it.dir ? it.dir.art : it.tr.art;
-    const play = i => { const go = () => playFrom(ctx, files, i); if (prov === 'gd' && src.mode && src.mode() === 'oauth') src.token().then(go, () => ctx.pop()); else go(); };
+    const label = it => it.dir ? it.dir.name : it.tr.title, subl = it => it.dir ? (it.dir.shared ? t('sharedTag') : '') : (it.tr.artist || ''), artUrl = it => it.dir ? it.dir.art : it.tr.art;
+    const play = i => { const go = () => playFrom(ctx, files, i);
+      if (prov === 'gd' && src.mode && src.mode() === 'oauth') { const tk = files[i];
+        src.token().then(() => Promise.all([ctx.gdProxy ? ctx.gdProxy.ensure() : false, src.check(tk.ref)]).then(a => a[1]), () => null).then(r => { if (state.dead) return; if (!r) { ctx.pop(); return; } if (r.ok) { go(); return; }
+          const why = /cannotDownload|downloadRestricted|forbidden/i.test(r.reason) || r.status === 403 ? t('gdNoDownload') : r.status === 404 ? t('gdNotFound') : r.status === 401 ? t('authErr') : t('cloudFail'); subEl().textContent = why + '  (HTTP ' + r.status + (r.reason ? ' · ' + String(r.reason).slice(0, 40) : '') + ')'; }, () => { if (!state.dead) subEl().textContent = t('cloudFail'); }); }
+      else go(); };
     const open = it => { if (it.none) return; if (it.dir) ctx.push(S.cloudFolder(ctx, prov, it.dir.id, it.dir.name, (path ? path + ' / ' : '') + it.dir.name)); else play(files.indexOf(it.tr)); };
     function mount() { host.innerHTML = ''; Array.prototype.forEach.call(f.el.querySelectorAll('.pager'), e => e.parentNode.removeChild(e)); host.style.left = mode === 'list' ? '24px' : '0'; host.style.right = mode === 'list' ? '24px' : '0';
       if (items.length === 1 && items[0].none) { host.appendChild(h('div', { class: 'empty', text: items[0].label + (items[0].sub ? '  ·  ' + items[0].sub : '') })); col = null; return; }
@@ -302,15 +306,25 @@
       const flush = () => { timer = null; if (!state.dead && col && dirty) { dirty = false; col.set(items, true); } };
       const worker = async () => { while (next < todo.length && !state.dead) { const d = todo[next++], key = ck(d); if (coverCache[key] === undefined) { try { coverCache[key] = await src.cover(d.id); } catch (e) { coverCache[key] = ''; } } if (coverCache[key]) { d.art = coverCache[key]; dirty = true; if (!timer) timer = setTimeout(flush, 500); } } };
       for (let i = 0; i < 3; i++) worker(); };
-    src.list(id, name, path || name).then(r => { if (state.dead) return; files = r.files; const dirs = r.folders.sort((a, b) => KT.cmp(a.name, b.name));
+    const SH = isOd ? KT.Cloud.SHARED_OD : KT.Cloud.SHARED_GD, inShared = id === SH, canShared = atTop && ((prov === 'gd' && src.mode && src.mode() === 'oauth' && (id === 'root' || !id)) || (isOd && !id));
+    const sharedP = canShared ? src.list(SH, name, '').catch(() => null) : null; let curDirs = [], lastSub = '';
+    src.list(id, name, path || name).then(r => { if (state.dead) return; files = r.files; const dirs = r.folders.sort((a, b) => KT.cmp(a.name, b.name)); curDirs = dirs;
       dirs.forEach(d => { const c = coverCache[prov + '|' + d.id]; if (c) d.art = c; });
       items = dirs.map(d => ({ dir: d })).concat(files.map(tr => ({ tr })));
       if (files.length && !playBtn) { playBtn = true; bar.insertBefore(grp.bind(h('div', { class: 'btn', 'data-f': '', text: t('playAll') + ' (' + files.length + ')' }), () => play(0)), bar.children[2] || null); }
       const sk = r.skipped || {}, hint = (sk.unsupported ? '  ·  ' + sk.unsupported + ' ' + t('skipFiles') + (sk.exts && sk.exts.length ? ' (.' + sk.exts.join(', .') + ')' : '') : '') + (sk.nolink ? '  ·  ' + sk.nolink + ' ' + t('skipNoLink') : '');
-      if (!items.length) items = [{ none: true, label: t('none'), sub: hint.replace(/^  ·  /, '') }]; subEl().textContent = (path || '') + (path ? '  ·  ' : '') + dirs.length + ' ' + t('folders').toLowerCase() + '  ·  ' + files.length + ' ' + t('songs') + hint;
+      if (!items.length) items = [{ none: true, label: t('none'), sub: inShared && isOd ? t('sharedEmptyOd') : hint.replace(/^  ·  /, '') }]; subEl().textContent = lastSub = (path || '') + (path ? '  ·  ' : '') + dirs.length + ' ' + t('folders').toLowerCase() + '  ·  ' + files.length + ' ' + t('songs') + hint;
       if (files.length && !r.cover) { const ck = prov + '|' + id; Promise.resolve(coverCache[ck] !== undefined ? coverCache[ck] : src.cover(id).catch(() => '')).then(u => { coverCache[ck] = u || ''; if (u && !state.dead) { files.forEach(x => { x.art = u; }); if (col) col.set(items, true); } }); }
-      zone = 'list'; mount(); if (self.active) setZone('list'); fetchCovers(dirs); },
+      zone = 'list'; mount(); if (self.active) setZone('list'); fetchCovers(dirs);
+      // folders / songs other people shared with you sit in the same root list, tagged "shared"
+      if (sharedP) sharedP.then(sr => { if (state.dead) return;
+        if (!sr) { if (isOd && src.canShared && !src.canShared()) subEl().textContent = lastSub + '  ·  ' + t('sharedNeedLoginShort'); return; }
+        const fresh = []; sr.folders.forEach(d => { if (!curDirs.some(x => x.id === d.id) && !fresh.some(x => x.id === d.id)) fresh.push(Object.assign(d, { shared: true })); }); const newFiles = sr.files.filter(f => !files.some(x => x.id === f.id));
+        if (!fresh.length && !newFiles.length) return; curDirs = curDirs.concat(fresh).sort((a, b) => KT.cmp(a.name, b.name)); files = files.concat(newFiles); items = curDirs.map(d => ({ dir: d })).concat(files.map(tr => ({ tr })));
+        if (files.length && !playBtn) { playBtn = true; bar.insertBefore(grp.bind(h('div', { class: 'btn', 'data-f': '', text: t('playAll') + ' (' + files.length + ')' }), () => play(0)), bar.children[2] || null); }
+        subEl().textContent = (path || '') + (path ? '  ·  ' : '') + curDirs.length + ' ' + t('folders').toLowerCase() + '  ·  ' + files.length + ' ' + t('songs'); if (col) col.set(items, true); else mount(); fetchCovers(fresh); }); },
       e => { if (state.dead) return; if (String(e && e.message) === 'signin') { ctx.pop(); return; } const m = String(e && e.message || e);
+        if (inShared && isOd && src.canShared && !src.canShared()) { items = [{ none: true, label: t('sharedNeedLogin') }]; mount(); return; }
         items = [/ 400$/.test(m) ? { none: true, label: t('badKey'), sub: t('badKeyHint') } : / 403$/.test(m) ? { none: true, label: t('noAccess'), sub: t('noAccessHint') } : / 404$/.test(m) ? { none: true, label: t('noFolder'), sub: t('noFolderHint') } : / 401$/.test(m) ? { none: true, label: t('authErr') } : { none: true, label: t('cloudFail') + ' (' + m.slice(0, 40) + ')' }]; mount(); });
     return self; };
 

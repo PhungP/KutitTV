@@ -21,3 +21,9 @@ Link phát (`@microsoft.graph.downloadUrl`) hết hạn sau khoảng 1 giờ: m�
 - **OneDrive nhiều tài khoản**; chọn một *thư mục nhạc* làm gốc cho từng tài khoản.
 - **Màn nguồn nhạc** (NAS / Google Drive / OneDrive) có Lưới/Danh sách; thư mục đám mây có ảnh bìa (file ảnh trong thư mục, ảnh thu nhỏ của dịch vụ, hoặc ảnh nhúng trong file nhạc đầu tiên).
 - Chưa kiểm chứng: phát nhạc Drive quá 1 giờ, ảnh bìa nhúng với mọi định dạng.
+
+## 0.12.1 — thay đổi
+- **Được chia sẻ với tôi:** thư mục và bài được chia sẻ nằm chung danh sách gốc của Google Drive (OAuth) và OneDrive, có nhãn "Được chia sẻ". OneDrive cần quyền `Files.Read.All`: tài khoản đăng nhập từ trước phải "Thêm tài khoản OneDrive" lại một lần. Microsoft có thể trả danh sách trống với một số tài khoản.
+- **Phát nhạc Google Drive qua proxy loopback** trong JS service (`gproxy.js`, lệnh `gdriveProxy`): thẻ audio của TV không phát được link `access_token` trên URL. Proxy chỉ nghe `127.0.0.1`, có mã bí mật trong đường dẫn, tự làm mới token và chuyển tiếp Range. Đã xác nhận nhạc chạy trên TV (thư mục riêng và thư mục chia sẻ).
+- Trước khi phát, app thử đọc 1 byte của file và báo lý do nếu Drive từ chối (chủ chặn tải, không có quyền, 404).
+- Cần cài lại IPK (service đổi); OTA không đủ.

@@ -4,7 +4,7 @@
 // One-shot calls: the service is started on demand and may die ~5 s after the last call (measured); nothing here relies on staying alive.
 var Service = require('webos-service');
 var dgram = require('dgram'), http = require('http'), url = require('url');
-var setup = require('./setup.js'), gpair = require('./google-pair.js'), ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
+var setup = require('./setup.js'), gpair = require('./google-pair.js'), gproxy = require('./gproxy.js'), ssdp = require('./ssdp.js'), mdns = require('./mdns.js'), castv2 = require('./castv2.js'), tls = require('tls');
 var service = new Service('vn.kutit.tv.svc');
 
 // Some renderers (JBL L75ms, measured) answer only the version-2 / service-type searches, so MediaRenderer:1 alone misses them
@@ -84,6 +84,14 @@ service.register('googleOpen', function (message) { var p = message.payload || {
     gpairs.push({ h: h, msg: message }); message.respond({ returnValue: true, event: 'ready', url: h.url, ip: h.ip, port: h.port });
   }, function (e) { message.respond({ returnValue: false, error: String(e && e.message || e) }); });
 }, function (message) { gpairs = gpairs.filter(function (x) { if (x.msg === message) { try { x.h.close(); } catch (e) {} return false; } return true; }); });
+var gprox = [];   // Drive audio proxy held open by the app's subscription (gdriveProxy): keeps the service alive while Google audio plays
+service.register('gdriveProxy', function (message) { var p = message.payload || {};
+  gprox.forEach(function (x) { try { x.h.close(); } catch (e) {} }); gprox = [];
+  if (!p.clientId || !p.clientSecret || !p.refreshToken) return message.respond({ returnValue: false, error: 'missing credentials' });
+  gproxy.open({ clientId: String(p.clientId), clientSecret: String(p.clientSecret), refreshToken: String(p.refreshToken) }).then(function (h) {
+    gprox.push({ h: h, msg: message }); message.respond({ returnValue: true, event: 'ready', port: h.port, secret: h.secret });
+  }, function (e) { message.respond({ returnValue: false, error: String(e && e.message || e) }); });
+}, function (message) { gprox = gprox.filter(function (x) { if (x.msg === message) { try { x.h.close(); } catch (e) {} return false; } return true; }); });
 var setups = [];   // phone setup pages held open by the app's subscription (setupOpen)
 service.register('setupOpen', function (message) {
   setups.forEach(function (x) { try { x.h.close(); } catch (e) {} }); setups = [];
