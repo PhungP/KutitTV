@@ -1,8 +1,8 @@
-# KutitTV
+# KutitPlay
 
 Trình phát nhạc cao cấp, độc lập cho **LG webOS TV** — giao diện chữ là chính, tối, tối giản, điều khiển hoàn toàn bằng remote ở 1920×1080. Nhạc đến từ máy chủ **DLNA/UPnP** trong mạng LAN (ví dụ MinimServer, Synology, Windows Media Sharing). Dự án anh em của [Kutit](https://github.com/PhungP/Kutit) (Samsung Tizen).
 
-<img src="assets/logo-512.png" width="128" alt="KutitTV">
+<img src="assets/logo-512.png" width="128" alt="KutitPlay">
 
 ## Tính năng
 - Thư viện từ DLNA/UPnP: quét 6.453 bài trong ~18 giây (đo trên TV thật), Album / Nghệ sĩ / Bài hát / Thể loại / Thư mục, tìm kiếm có dấu tiếng Việt.

@@ -1,4 +1,4 @@
-/* KutitTV shell boot (not updatable). Loads the web app either from the packaged files or from a verified OTA bundle in IndexedDB. */
+/* KutitPlay shell boot (not updatable). Loads the web app either from the packaged files or from a verified OTA bundle in IndexedDB. */
 (function () {
   'use strict';
   const O = window.KTOta, SHELL_API = 1, REPO = 'PhungP/KutitTV';
@@ -39,5 +39,5 @@
       if (m) { st.pending = (st.pending || 0) + 1; ls.set(st); try { await loadBundle(b, m); return; } catch (e) { try { await kv.set('active'); } catch (x) {} st.pending = 0; ls.set(st); location.reload(); return; } }
     }
     await loadPackaged();
-  })().catch(e => { document.body.textContent = 'KutitTV: ' + e.message; });
+  })().catch(e => { document.body.textContent = 'KutitPlay: ' + e.message; });
 })();

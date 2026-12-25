@@ -12,17 +12,17 @@ function exchangeHttps(params, cb) {
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function page(authUrl, err) {
-  return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KutitTV · Google Drive</title><style>' +
-    'body{font:17px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:#0a0a0b;color:#eee;padding:22px;max-width:640px;margin:auto}h1{font-size:24px}a.b{display:inline-block;padding:14px 22px;background:#fff;color:#000;border-radius:12px;text-decoration:none;font-weight:600}' +
-    'p{color:#a8a39a}textarea{width:100%;box-sizing:border-box;background:#18181b;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font:15px monospace;min-height:120px}button{margin-top:14px;width:100%;padding:15px;border:0;border-radius:12px;background:#d9b878;color:#000;font-size:18px;font-weight:600}.e{color:#ff8a70;font-weight:600}</style></head><body>' +
-    '<h1>KutitTV · Đăng nhập Google Drive</h1>' + (err ? '<p class="e">' + esc(err) + '</p>' : '') +
+  return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KutitPlay · Google Drive</title><style>' +
+    'body{font:17px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:#02040a;color:#eee;padding:22px;max-width:640px;margin:auto}h1{font-size:24px}a.b{display:inline-block;padding:14px 22px;background:linear-gradient(90deg,#1268ff,#22d3ff);color:#fff;border-radius:12px;text-decoration:none;font-weight:600}' +
+    'p{color:#a8a39a}textarea{width:100%;box-sizing:border-box;background:#18181b;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font:15px monospace;min-height:120px}button{margin-top:14px;width:100%;padding:15px;border:0;border-radius:12px;background:#22d3ff;color:#000;font-size:18px;font-weight:600}.e{color:#ff8a70;font-weight:600}</style></head><body>' +
+    '<h1>KutitPlay · Đăng nhập Google Drive</h1>' + (err ? '<p class="e">' + esc(err) + '</p>' : '') +
     '<p><b>1.</b> Bấm nút, đăng nhập Google và cho phép xem Drive.</p><p><a class="b" target="_blank" rel="noopener" href="' + esc(authUrl) + '">Đăng nhập Google</a></p>' +
     '<p>Nếu Google báo “chưa xác minh ứng dụng”: chọn <b>Nâng cao → Tiếp tục</b>.</p>' +
     '<p><b>2.</b> Sau khi cho phép, trình duyệt báo không mở được <code>127.0.0.1</code> — đó là bình thường. Sao chép <b>toàn bộ địa chỉ</b> trên thanh địa chỉ và dán vào ô dưới.</p>' +
     '<form method="post" action="/code' + '" id="f"><textarea name="u" placeholder="http://127.0.0.1:…/?code=…" autocapitalize="off" spellcheck="false"></textarea><button type="submit">Gửi tới TV</button></form>' +
     '<script>document.getElementById("f").action="/code"+location.search</script></body></html>';
 }
-function done() { return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px sans-serif;background:#0a0a0b;color:#eee;padding:24px"><h2>✓ Xong</h2><p>Quay lại màn hình TV.</p></body>'; }
+function done() { return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px sans-serif;background:#02040a;color:#eee;padding:24px"><h2>✓ Xong</h2><p>Quay lại màn hình TV.</p></body>'; }
 // opt: { clientId, clientSecret, host, onTokens({access,refresh,expiresIn}), exchange(params, cb), timeoutMs }  ->  Promise<{ url, port, authUrl, close() }>
 function open(opt) {
   var token = crypto.randomBytes(12).toString('hex'), verifier = b64url(crypto.randomBytes(48)), challenge = b64url(crypto.createHash('sha256').update(verifier).digest()), ex = opt.exchange || exchangeHttps, finished = false, timer, srv, port, authUrl, redirect;

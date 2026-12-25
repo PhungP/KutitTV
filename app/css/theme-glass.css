@@ -1,6 +1,6 @@
 /* Liquid Glass theme: active only with <html data-theme="glass">. Translucent frosted panels over a soft aurora backdrop. Chosen in Settings; default theme stays minimal. */
-html[data-theme=glass]{--glass:rgba(255,255,255,.08);--glass-hi:rgba(255,255,255,.22);--line:rgba(255,255,255,.16);--focus-bg:rgba(255,255,255,.2);--focus-fg:#fff}
-html[data-theme=glass] body{background:radial-gradient(1100px 700px at 12% 8%,rgba(240,179,90,.28),transparent 60%),radial-gradient(900px 700px at 90% 95%,rgba(90,120,255,.26),transparent 60%),#0b0c12}
+html[data-theme=glass]{--glass:rgba(255,255,255,.08);--glass-hi:rgba(255,255,255,.22);--line:rgba(255,255,255,.16);--focus-bg:rgba(90,190,255,.28);--focus-fill:var(--focus-bg);--focus-fg:#fff}
+html[data-theme=glass] body{background:radial-gradient(1100px 700px at 12% 8%,rgba(34,211,255,.24),transparent 60%),radial-gradient(900px 700px at 90% 95%,rgba(18,104,255,.34),transparent 60%),#02040a}
 html[data-theme=glass] .rail{background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);border-radius:36px;box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px var(--line);padding:20px 0;left:-24px;width:calc(var(--rail-w) + 24px);top:-20px;bottom:-20px}
 html[data-theme=glass] .brand{padding-left:48px}
 html[data-theme=glass] .nav{margin:4px 20px;border-left:0;border-radius:22px;padding:0 28px}

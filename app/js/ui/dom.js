@@ -6,11 +6,11 @@
     for (let i = 2; i < arguments.length; i++) { const c = arguments[i]; if (c == null || c === false) continue; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
     return el;
   };
-  const hue = KT.hue = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x % 360; };
+  const hue = KT.hue = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) % 360; };
   // placeholder artwork (Phase 3 ArtworkManager supplies the real image): two-hue gradient + initial letter
   KT.artworkMgr = null;   // set by main.js in real mode
   KT.art = function (cls, key, label, url) { const el = KT.art0(cls, key, label); if (url && KT.artworkMgr) { const show = () => { el.style.backgroundImage = 'url("' + url + '")'; el.style.backgroundSize = 'cover'; el.setAttribute('data-i', ''); }; if (KT.artworkMgr.has(url)) show(); else KT.artworkMgr.ensure(url).then(ok => { if (ok) show(); }); } return el; };
-  KT.art0 = function (cls, key, label) { const a = hue(key), b = (a + 48) % 360; return KT.h('div', { class: cls, 'data-i': (label || key).charAt(0).toUpperCase(), style: 'background:linear-gradient(145deg,hsl(' + a + ',34%,30%),hsl(' + b + ',38%,14%))' }); };
+  KT.art0 = function (cls, key, label) { const a = 190 + hue(key) % 55, b = a + 22; return KT.h('div', { class: cls, 'data-i': (label || key).charAt(0).toUpperCase(), style: 'background:linear-gradient(145deg,hsl(' + a + ',62%,34%),hsl(' + b + ',70%,12%))' }); };
 
   // line icons (24x24 viewBox, currentColor). KT.icon(name, px) -> <span class="ic">
   const IC = { prev: '<path d="M6 5v14M19 5L9 12l10 7z"/>', next: '<path d="M18 5v14M5 5l10 7-10 7z"/>', play: '<path d="M7 4l13 8-13 8z"/>', pause: '<path d="M8 4v16M16 4v16"/>',

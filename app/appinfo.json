@@ -1,15 +1,15 @@
 {
   "id": "vn.kutit.tv",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "vendor": "Phan Kim Phụng",
   "type": "web",
   "main": "index.html",
-  "title": "KutitTV",
+  "title": "KutitPlay",
   "appDescription": "Premium music player for LG webOS",
-  "icon": "img/icon-k.png",
-  "largeIcon": "img/largeIcon-k.png",
+  "icon": "img/icon-play.png",
+  "largeIcon": "img/largeIcon-play.png",
   "resolution": "1920x1080",
   "requiredACG": [],
   "disableBackHistoryAPI": true,
-  "iconColor": "#0a0a0b"
+  "iconColor": "#000000"
 }

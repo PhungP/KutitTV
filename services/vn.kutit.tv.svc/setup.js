@@ -5,12 +5,12 @@ function lanIp() { var n = os.networkInterfaces(), best = '';
   Object.keys(n).forEach(function (k) { (n[k] || []).forEach(function (a) { if (a.family === 'IPv4' && !a.internal && !best) best = a.address; }); });
   return best; }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var PAGE_HEAD = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KutitTV</title><style>' +
-  'body{margin:0;background:#0a0a0b;color:#eee;font:17px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:22px;max-width:640px;margin:auto}h1{font-size:26px;font-weight:600;margin:6px 0 2px}p{color:#9a9aa2;margin:4px 0 14px}' +
-  'section{border-top:1px solid #2a2a2e;margin-top:26px;padding-top:6px}h2{font-size:21px;margin:12px 0 4px}h2 span{font-weight:400;color:#d9b878;font-size:15px;margin-left:8px}' +
+var PAGE_HEAD = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KutitPlay</title><style>' +
+  'body{margin:0;background:#02040a;color:#eee;font:17px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;padding:22px;max-width:640px;margin:auto}h1{font-size:26px;font-weight:600;margin:6px 0 2px}p{color:#9a9aa2;margin:4px 0 14px}' +
+  'section{border-top:1px solid #2a2a2e;margin-top:26px;padding-top:6px}h2{font-size:21px;margin:12px 0 4px}h2 span{font-weight:400;color:#22d3ff;font-size:15px;margin-left:8px}' +
   'label{display:block;margin:16px 0 6px;font-weight:600}small{display:block;color:#8a8a92;font-weight:400}ol{color:#9a9aa2;padding-left:20px;margin:6px 0}input,textarea{width:100%;box-sizing:border-box;background:#18181b;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font:16px monospace}' +
-  'textarea{min-height:100px}button{margin-top:28px;width:100%;padding:15px;border:0;border-radius:12px;background:#fff;color:#000;font-size:18px;font-weight:600}#m{margin-top:16px;text-align:center}.w{color:#ff8a70}</style></head><body>' +
-  '<h1>KutitTV · Đám mây</h1><form id="f">'; 
+  'textarea{min-height:100px}button{margin-top:28px;width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(90deg,#1268ff,#22d3ff);color:#fff;font-size:18px;font-weight:600}#m{margin-top:16px;text-align:center}.w{color:#ff8a70}</style></head><body>' +
+  '<h1>KutitPlay · Đám mây</h1><form id="f">'; 
 
 var PAGE_OD = '<section><h2>OneDrive<span>cần đăng nhập Microsoft trên TV</span></h2><p>Điền Client ID ở đây, rồi trên TV chọn "Thêm tài khoản OneDrive". Có thể thêm nhiều tài khoản.</p>' +
   '<label>Application (client) ID<small>Azure Portal → App registrations; bật Allow public client flows</small></label><input name="onedriveClientId" autocomplete="off" autocapitalize="off" spellcheck="false"></section>';

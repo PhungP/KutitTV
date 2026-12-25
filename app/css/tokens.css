@@ -1,13 +1,14 @@
-/* KutitTV design tokens — Premium Editorial Minimal.
+/* KutitTV design tokens — logo palette, editorial layout.
    1920x1080 canvas (LG web apps do not render a 4K UI); sizes in px; text >= 20 px, interactive targets >= 75 px (LG checklist).
    Every component reads these tokens: change them here, not in component rules. */
 :root {
-  /* colour: near-black, ivory text, one champagne accent */
-  --bg: #0b0b0c; --bg-raise: #141416;
-  --fg: #f2efe8; --dim: #aaa59b; --faint: #85817a;
-  --hair: rgba(242,239,232,.12); --line: var(--hair);
-  --accent: #d9b878;                       /* the only accent: current item, progress, format line */
-  --focus-bg: #f2efe8; --focus-fg: #0b0b0c; --focus-dim: #4a463e; --focus-accent: #7a5a1e;   /* focus = clear inversion */
+  /* colour: taken from the logo - black, cool white, electric blue to cyan */
+  --bg: #02040a; --bg-raise: #0b1224;
+  --fg: #eef6ff; --dim: #9db0cc; --faint: #748aa8;
+  --hair: rgba(160,200,255,.15); --line: var(--hair);
+  --accent: #22d3ff; --blue: #1268ff;       /* cyan: current item, format line; blue -> cyan: progress, brand */
+  --grad: linear-gradient(90deg,#1268ff,#22d3ff);
+  --focus-bg: #6fe3ff; --focus-fill: linear-gradient(135deg,#9af0ff,#38bdff); --focus-fg: #020a1c; --focus-dim: #0f3359; --focus-accent: #052a86;   /* focus = bright cyan fill, navy text */
   --danger: #ff8a70;
   /* geometry */
   --safe-x: 96px; --safe-y: 54px;           /* 5% overscan-safe margin, adjustable in Settings */

@@ -91,7 +91,7 @@
 
   function build() {
     root.innerHTML = ''; const fr = h('div', { class: 'frame' }); rail = h('div', { class: 'rail' }); stageHost = h('div', {}); fr.appendChild(rail); fr.appendChild(stageHost); root.appendChild(fr);
-    rail.appendChild(h('div', { class: 'brand' }, h('img', { class: 'logo', src: 'img/icon-k.png' }), 'Kutit', h('b', { text: 'TV' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
+    rail.appendChild(h('div', { class: 'brand' }, h('img', { class: 'logo', src: 'img/logo-k.png', onerror: e => { const i = e.target; if (i.src.indexOf('icon-k') < 0) i.src = 'img/icon-k.png'; } }), 'Kutit', h('b', { class: 'wm', text: 'Play' }))); railEls = NAV.map((id, i) => { const el = h('div', { class: 'nav', text: t(id), onclick: () => { railIdx = i; go(id); }, onmouseenter: () => { if (zone === 'rail' && railIdx !== i) { railIdx = i; paintRail(); } } }); rail.appendChild(el); return el; });
     mini = h('div', { class: 'mini' }); rail.appendChild(mini);
     root.appendChild(h('div', { class: 'demo', text: real ? status() : t('demo') }));
     paintRail(); paintMini();
